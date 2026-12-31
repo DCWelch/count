@@ -55,13 +55,61 @@ function render() {
       let row = $(`subcategory-${child.id}`);
       if (!row) {
         row = el('div', undefined, 'subcategory-row'); row.id = `subcategory-${child.id}`; row.dataset.id = child.id;
-        const label = el('span', child.name, 'subcategory-name');
+        const labelGroup = el('div', undefined, 'subcategory-label-group');
+        const remove = button('X', () => archiveSubcategory(child.id), 'subcategory-delete'); remove.hidden = true;
+        remove.setAttribute('aria-label', `Delete ${child.name}`);
+        const label = button(child.name, () => {}, 'subcategory-name');
+        label.setAttribute('aria-label', `Edit ${child.name}`);
+        const edit = el('form', undefined, 'subcategory-edit'); edit.hidden = true;
+        const input = el('input'); input.required = true; input.maxLength = 60; input.setAttribute('aria-label', `Rename ${child.name}`);
+        const save = el('button', 'Save'); save.type = 'submit'; save.className = 'subcategory-save';
+        const cancel = button('Cancel', () => {
+          edit.hidden = true; remove.hidden = true; label.hidden = false; input.setCustomValidity(''); label.focus();
+        }, 'subcategory-cancel');
+        input.oninput = () => input.setCustomValidity('');
+        edit.append(input, save, cancel);
+        const beginEdit = () => {
+          if (!ready) return;
+          label.hidden = true; remove.hidden = false; edit.hidden = false;
+          input.value = categories.find(item => item.id === child.id)?.name || child.name;
+          input.focus(); input.select();
+        };
+        label.ondblclick = beginEdit;
+        label.onkeydown = event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginEdit(); }
+        };
+        edit.onsubmit = event => {
+          event.preventDefault();
+          if (!ready) return;
+          const name = input.value.trim();
+          if (!name) { input.setCustomValidity('Enter a name.'); input.reportValidity(); return; }
+          if (ordered(categories, category.id).some(sibling => sibling.id !== child.id && sibling.name.toLowerCase() === name.toLowerCase())) {
+            input.setCustomValidity('That subcategory already exists.'); input.reportValidity(); return;
+          }
+          if (name !== categories.find(item => item.id === child.id)?.name) {
+            watchWrite(catRef(child.id).update({ name }), 'Rename subcategory');
+          }
+          edit.hidden = true; remove.hidden = true; label.hidden = false; label.focus();
+        };
+        labelGroup.append(remove, label, edit);
         const controls = el('div', undefined, 'card-count');
         controls.append(el('span', '0', 'subcategory-total'), countButton(child.name, category.id, child.id));
-        row.append(label, controls); list.append(row);
+        row.append(labelGroup, controls); list.append(row);
       }
-      row.querySelector('.subcategory-name').textContent = child.name;
-      row.querySelector('.subcategory-total').textContent = String(sums.get(child.id) || 0);
+      const count = sums.get(child.id) || 0;
+      const label = row.querySelector('.subcategory-name');
+      const remove = row.querySelector('.subcategory-delete');
+      label.textContent = child.name;
+      label.setAttribute('aria-label', `Edit ${child.name}`);
+      remove.setAttribute('aria-label', `Delete ${child.name}`);
+      remove.disabled = !ready || count > 0;
+      remove.title = count > 0 ? 'Delete is available when the count is 0.' : `Delete ${child.name}`;
+      row.querySelector('.subcategory-edit input').setAttribute('aria-label', `Rename ${child.name}`);
+      row.querySelector('.subcategory-save').disabled = !ready;
+      row.querySelector('.subcategory-total').textContent = String(count);
+      const countControl = row.querySelector('.count-button');
+      countControl.disabled = !ready;
+      countControl.setAttribute('aria-label', `Count ${child.name}`);
     }
     card.querySelectorAll('.count-button, .add-subcategory, .subcategory-form button').forEach(control => { control.disabled = !ready; });
   }
@@ -74,6 +122,16 @@ function render() {
     row.append(label, button('Undo', () => undoEntry(entry.id))); $('entries').append(row);
   }
   if (!recent.length) $('entries').append(el('li', ready ? 'No entries yet.' : 'Loading saved entries…'));
+}
+function archiveSubcategory(id) {
+  if (!ready) return;
+  const child = categories.find(item => item.id === id && !item.archived);
+  if (!child) return;
+  if ((totals(entries).get(id) || 0) > 0) {
+    error(new Error('A subcategory can only be deleted when its count is 0.'));
+    return;
+  }
+  watchWrite(catRef(id).update({ archived: true }), 'Delete subcategory');
 }
 function countButton(name, categoryId, subcategoryId = null) {
   const add = button('', event => {

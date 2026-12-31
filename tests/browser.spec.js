@@ -118,6 +118,33 @@ test('custom subcategories persist offline, roll up to their parent, and sync ac
     await expect(coffeeTotal(page)).toHaveText('3');
     await expect(panel.locator('.subcategory-total')).toHaveText('1');
     await expect(page.locator('#error')).toBeHidden();
+    const matchaRow = panel.locator('.subcategory-row').filter({ has: page.getByRole('button', { name: 'Count Matcha', exact: true }) });
+    await expect(matchaRow).toBeVisible();
+    const matchaRowId = await matchaRow.getAttribute('id');
+    const stableMatchaRow = panel.locator(`#${matchaRowId}`);
+    await stableMatchaRow.locator('.subcategory-name').dblclick();
+    await expect(stableMatchaRow.locator('.subcategory-edit input')).toHaveValue('Matcha');
+    await expect(stableMatchaRow.getByRole('button', { name: 'Delete Matcha' })).toBeDisabled();
+    await stableMatchaRow.locator('.subcategory-edit input').fill('Green Tea');
+    await stableMatchaRow.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Green Tea');
+    await synced(page); await synced(second);
+    await expect(second.locator('.subcategory-row').filter({ has: second.getByRole('button', { name: 'Count Green Tea', exact: true }) }).locator('.subcategory-name')).toHaveText('Green Tea');
+
+    await panel.getByRole('button', { name: 'Add subcategory', exact: true }).click();
+    await page.getByRole('textbox', { name: 'New Coffee subcategory' }).fill('Temporary');
+    await panel.getByRole('button', { name: 'Add', exact: true }).click();
+    const temporaryRow = panel.locator('.subcategory-row').filter({ has: page.getByRole('button', { name: 'Count Temporary', exact: true }) });
+    await expect(temporaryRow).toBeVisible();
+    const temporaryRowId = await temporaryRow.getAttribute('id');
+    const stableTemporaryRow = panel.locator(`#${temporaryRowId}`);
+    await stableTemporaryRow.locator('.subcategory-name').dblclick();
+    const deleteTemporary = stableTemporaryRow.getByRole('button', { name: 'Delete Temporary' });
+    await expect(deleteTemporary).toBeEnabled();
+    await deleteTemporary.click();
+    await expect(stableTemporaryRow).toHaveCount(0);
+    await synced(page); await synced(second);
+    await expect(second.getByRole('button', { name: 'Count Temporary', exact: true })).toHaveCount(0);
     const dimensions = await root.evaluate(b => {
       const a = b.getBoundingClientRect(), p = b.querySelector('.plus-icon').getBoundingClientRect();
       return { x: p.x + p.width / 2 - a.x - a.width / 2, y: p.y + p.height / 2 - a.y - a.height / 2 };

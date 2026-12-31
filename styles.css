@@ -48,7 +48,14 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #6959ff; outlin
 .plus-icon::after { width: 2px; height: 18px; left: 8px; top: 0; }
 .subcategories { width: 80%; margin: 0 auto; padding: 8px 16px 16px; background: white; border: 1px solid #e2deec; border-top: 0; border-radius: 0 0 14px 14px; cursor: default; }
 .subcategory-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
-.subcategory-name { font-size: 15px; overflow-wrap: anywhere; }
+.subcategory-label-group { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.subcategory-name { min-width: 0; min-height: 40px; padding: 4px 0; border: 0; text-align: left; font-size: 15px; overflow-wrap: anywhere; }
+.subcategory-name:hover { background: transparent; }
+.subcategory-delete { flex: 0 0 32px; width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; color: #c62828; font: 700 18px Arial, sans-serif; }
+.subcategory-delete:hover { background: #fdeaea; }
+.subcategory-edit { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.subcategory-edit input { flex: 1; min-width: 0; width: 0; padding: 8px; border: 1px solid #e2deec; border-radius: 8px; font: inherit; font-size: 15px; color: inherit; }
+.subcategory-edit button { min-height: 36px; padding: 6px 8px; font-size: 12px; }
 .subcategory-total { font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
 .subcategory-row .count-button { width: 44px; height: 44px; }
 .add-subcategory { display: block; width: 100%; margin: 8px auto 0; padding: 11px 14px; font-size: 13px; color: #777582; border: 0; text-align: center; }
