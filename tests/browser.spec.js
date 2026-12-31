@@ -5,19 +5,25 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', err => console.error('Browser error:', err.message));
 });
 
-const coffeeTotal = page => page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Coffee', exact: true }) }).locator('.total');
+const coffeeTotal = page => page.locator('#card-count-coffee .total');
 const synced = page => expect(page.locator('html')).toHaveAttribute('data-synced', 'true', { timeout: 30000 });
 const offlineReady = page => expect(page.locator('html')).toHaveAttribute('data-offline-ready', 'true');
 
 test('fixed categories, account menu, offline counting and undo', async ({ page, context }) => {
   const failures = []; page.on('pageerror', err => failures.push(err.message));
   await page.goto('./');
-  await expect(page.locator('.card h2')).toHaveText(['Ice Cream', 'Coffee', 'Soda']);
+  await expect(page.locator('.category-name')).toHaveText(['🍦Ice Cream', '☕Coffee', '🥤Soda']);
+  await expect(page.locator('#pending-dot')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Your counts' })).toHaveCount(0);
+  await expect(page.locator('#history summary')).toHaveText('Counting history');
   await expect(page.getByRole('button', { name: 'Count Coffee', exact: true })).toBeEnabled();
   await expect(page.locator('select')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Past entry|Manage categories/ })).toHaveCount(0);
   await expect(page.getByText('MAKE IT COUNT')).toHaveCount(0);
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click();
+  await expect(page.locator('#children-count-coffee')).toBeHidden();
+  await expect(page.locator('.count-feedback')).toHaveText('+1');
+  await expect(page.locator('.count-feedback')).toHaveCount(0);
   await expect(coffeeTotal(page)).toHaveText('1');
   await synced(page); await offlineReady(page);
   await expect(page.locator('#account-menu')).toBeHidden();
@@ -29,7 +35,7 @@ test('fixed categories, account menu, offline counting and undo', async ({ page,
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click({ clickCount: 3 });
   await expect(coffeeTotal(page)).toHaveText('4');
-  await expect(page.locator('#pending-dot')).toBeVisible();
+  await expect(page.locator('#pending-dot')).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.reload();
   await expect(coffeeTotal(page)).toHaveText('4');
@@ -53,6 +59,72 @@ test('fixed categories, account menu, offline counting and undo', async ({ page,
   expect(Math.abs(bounds.x + bounds.width / 2 - 195)).toBeLessThan(2);
   expect(Math.abs(bounds.y + bounds.height / 2 - 422)).toBeLessThan(2);
   await page.screenshot({ path: 'test-results/sign-in-mobile.png', fullPage: true });
+});
+
+test('custom subcategories persist offline, roll up to their parent, and sync across devices', async ({ browser, page, context }) => {
+  await page.goto('./');
+  const root = page.getByRole('button', { name: 'Count Coffee', exact: true });
+  await expect(root).toBeEnabled();
+  await synced(page); await offlineReady(page);
+  const secondContext = await browser.newContext({ storageState: await context.storageState({ indexedDB: true }) });
+  try {
+    const second = await secondContext.newPage();
+    await second.goto('http://127.0.0.1:4173/count/');
+    await expect(second.getByRole('button', { name: 'Count Coffee', exact: true })).toBeEnabled();
+    await context.setOffline(true);
+    // Clicking the card's padding also expands it, without counting.
+    await page.locator('#card-count-coffee').click({ position: { x: 5, y: 5 } });
+    await expect(coffeeTotal(page)).toHaveText('0');
+    const panel = page.locator('#children-count-coffee');
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'Add subcategory', exact: true }).click();
+    await page.getByRole('textbox', { name: 'New Coffee subcategory' }).fill('Matcha');
+    await panel.getByRole('button', { name: 'Add', exact: true }).click();
+    const matcha = panel.getByRole('button', { name: 'Count Matcha', exact: true });
+    await matcha.click();
+    await expect(panel.locator('.subcategory-total')).toHaveText('1');
+    await expect(coffeeTotal(page)).toHaveText('1');
+    await root.click();
+    await expect(panel).toBeVisible();
+    await expect(coffeeTotal(page)).toHaveText('2');
+    await expect(panel.locator('.subcategory-total')).toHaveText('1');
+    // A draft must not be destroyed by incoming snapshot metadata updates.
+    await panel.getByRole('button', { name: 'Add subcategory', exact: true }).click();
+    await page.getByRole('textbox', { name: 'New Coffee subcategory' }).fill('Espresso');
+    await root.click();
+    await expect(page.getByRole('textbox', { name: 'New Coffee subcategory' })).toHaveValue('Espresso');
+    await panel.getByRole('button', { name: 'Cancel' }).click();
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.getByRole('button', { name: 'Coffee subcategories', exact: true }).click();
+    await expect(panel.locator('.subcategory-name')).toHaveText('Matcha');
+    await expect(panel.locator('.subcategory-total')).toHaveText('1');
+    await expect(coffeeTotal(page)).toHaveText('3');
+    // The sound is also available when the network is disabled.
+    expect(await page.evaluate(async () => {
+      const response = await fetch('./sounds/count-pop.wav');
+      const ctx = new AudioContext();
+      try { return (await ctx.decodeAudioData(await response.arrayBuffer())).duration; }
+      finally { await ctx.close(); }
+    })).toBeCloseTo(0.3, 1);
+    await context.setOffline(false); await synced(page);
+    await second.getByRole('button', { name: 'Coffee subcategories', exact: true }).click();
+    await expect(second.locator('.subcategory-name')).toHaveText('Matcha');
+    await expect(coffeeTotal(second)).toHaveText('3');
+    await second.getByRole('button', { name: 'Count Matcha', exact: true }).click();
+    await expect(coffeeTotal(page)).toHaveText('4');
+    await expect(panel.locator('.subcategory-total')).toHaveText('2');
+    await second.locator('#undo').click();
+    await expect(coffeeTotal(page)).toHaveText('3');
+    await expect(panel.locator('.subcategory-total')).toHaveText('1');
+    await expect(page.locator('#error')).toBeHidden();
+    const dimensions = await root.evaluate(b => {
+      const a = b.getBoundingClientRect(), p = b.querySelector('.plus-icon').getBoundingClientRect();
+      return { x: p.x + p.width / 2 - a.x - a.width / 2, y: p.y + p.height / 2 - a.y - a.height / 2 };
+    });
+    expect(Math.abs(dimensions.x)).toBeLessThan(1); expect(Math.abs(dimensions.y)).toBeLessThan(1);
+    await page.screenshot({ path: 'test-results/subcategories-mobile.png', fullPage: true });
+  } finally { await secondContext.close(); }
 });
 
 test('pending count and login survive closing the browser and reopening offline', async () => {

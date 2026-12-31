@@ -27,7 +27,7 @@
     <section id="counter" hidden>
       <header>
         <div id="account-control">
-          <button id="account-toggle" aria-label="Account" aria-expanded="false" aria-controls="account-menu"><span id="account-initial" aria-hidden="true"></span><span id="pending-dot" hidden></span></button>
+          <button id="account-toggle" aria-label="Account" aria-expanded="false" aria-controls="account-menu"><span id="account-initial" aria-hidden="true"></span></button>
           <div id="account-menu" hidden>
             <p id="account"></p>
             <p id="status" class="fine" role="status" hidden></p>
@@ -35,9 +35,8 @@
           </div>
         </div>
       </header>
-      <h1>Your counts</h1>
       <div id="cards"></div>
-      <details id="history"><summary>Recent entries <span class="fine">· undo a count</span></summary><ul id="entries"></ul></details>
+      <details id="history"><summary>Counting history</summary><ul id="entries"></ul></details>
       <p id="offline-warning" class="fine" role="status" hidden></p>
     </section>
   </main>

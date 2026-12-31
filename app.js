@@ -1,4 +1,5 @@
-import { totals, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from './model.mjs';
+import { totals, ordered, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from './model.mjs';
+import { countFeedback } from './feedback.mjs';
 
 window.countBooted = true;
 const $ = id => document.getElementById(id);
@@ -17,11 +18,9 @@ const catRef = id => db.collection('users').doc(user.uid).collection('categories
 const entryRef = id => db.collection('users').doc(user.uid).collection('entries').doc(id);
 const nameOf = id => FIXED_CATEGORIES.find(c => c.id === id)?.name || categories.find(c => c.id === id)?.name || 'Archived category';
 function updateStatus() {
-  const message = !user ? '' : pending ? `${pending} change${pending === 1 ? '' : 's'} waiting to sync` : !ready ? (navigator.onLine ? 'Preparing your categories…' : 'Connect once to prepare your categories.') : !navigator.onLine ? 'Offline' : fromCache ? 'Connecting…' : '';
+  const message = !user ? '' : pending ? `${pending} change${pending === 1 ? '' : 's'} waiting to sync` : !navigator.onLine ? 'Offline' : '';
   $('status').textContent = message;
   $('status').hidden = !message;
-  $('pending-dot').hidden = !user || !message;
-  $('account-toggle').setAttribute('aria-label', message ? `Account: ${message}` : 'Account');
   document.documentElement.dataset.synced = String(!!user && ready && !fromCache && !pending && navigator.onLine);
 }
 function setAccountMenu(open, restoreFocus = false) {
@@ -38,15 +37,25 @@ function render() {
   $('account').textContent = user.email || 'Signed in';
   $('account-initial').textContent = (user.displayName || user.email || 'Account').trim().charAt(0).toUpperCase();
   const sums = totals(entries);
-  $('cards').replaceChildren();
   for (const category of FIXED_CATEGORIES) {
-    const card = el('article', undefined, 'card');
-    const title = el('h2', category.name);
-    const controls = el('div', undefined, 'card-count');
-    const total = el('span', String(fixedCategoryTotal(category, categories, sums)), 'total');
-    const add = button('+', () => record(category.id), 'count-button');
-    add.setAttribute('aria-label', `Count ${category.name}`); add.disabled = !ready;
-    controls.append(total, add); card.append(title, controls); $('cards').append(card);
+    const card = $(`card-${category.id}`) || createCard(category);
+    card.querySelector('.total').textContent = String(fixedCategoryTotal(category, categories, sums));
+    const children = ordered(categories, category.id);
+    const list = card.querySelector('.subcategory-list');
+    for (const row of list.children) if (!children.some(child => child.id === row.dataset.id)) row.remove();
+    for (const child of children) {
+      let row = $(`subcategory-${child.id}`);
+      if (!row) {
+        row = el('div', undefined, 'subcategory-row'); row.id = `subcategory-${child.id}`; row.dataset.id = child.id;
+        const label = el('span', child.name, 'subcategory-name');
+        const controls = el('div', undefined, 'card-count');
+        controls.append(el('span', '0', 'subcategory-total'), countButton(child.name, category.id, child.id));
+        row.append(label, controls); list.append(row);
+      }
+      row.querySelector('.subcategory-name').textContent = child.name;
+      row.querySelector('.subcategory-total').textContent = String(sums.get(child.id) || 0);
+    }
+    card.querySelectorAll('.count-button, .add-subcategory, .subcategory-form button').forEach(control => { control.disabled = !ready; });
   }
   $('entries').replaceChildren();
   const recent = entries.filter(e => !e.voided).sort((a, b) => b.occurredAt.toMillis() - a.occurredAt.toMillis() || b.id.localeCompare(a.id)).slice(0, 30);
@@ -57,6 +66,60 @@ function render() {
     row.append(label, button('Undo', () => undoEntry(entry.id))); $('entries').append(row);
   }
   if (!recent.length) $('entries').append(el('li', ready ? 'No entries yet.' : 'Loading saved entries…'));
+}
+function countButton(name, categoryId, subcategoryId = null) {
+  const add = button('', event => {
+    if (!ready) return;
+    record(categoryId, subcategoryId);
+    countFeedback(event.currentTarget);
+  }, 'count-button');
+  // A geometric plus stays centered independently of font metrics.
+  const plus = el('span', undefined, 'plus-icon'); plus.setAttribute('aria-hidden', 'true'); add.append(plus);
+  add.setAttribute('aria-label', `Count ${name}`);
+  return add;
+}
+function createCard(category) {
+  const card = el('article', undefined, 'card'); card.id = `card-${category.id}`;
+  const main = el('div', undefined, 'card-main');
+  const panel = el('div', undefined, 'subcategories'); panel.id = `children-${category.id}`; panel.hidden = true;
+  const toggle = button('', () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded', String(!panel.hidden));
+  }, 'category-toggle');
+  toggle.setAttribute('aria-label', `${category.name} subcategories`);
+  toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', panel.id);
+  const title = el('span', undefined, 'category-name');
+  const emoji = el('span', category.emoji, 'category-emoji'); emoji.setAttribute('aria-hidden', 'true');
+  title.append(emoji, document.createTextNode(category.name));
+  toggle.append(title, el('span', '0', 'total'));
+  main.append(toggle, countButton(category.name, category.id));
+  card.onclick = event => {
+    if (!event.target.closest('button, .subcategories')) toggle.click();
+  };
+  const form = el('form', undefined, 'subcategory-form'); form.hidden = true;
+  const input = el('input'); input.required = true; input.maxLength = 60; input.placeholder = 'Subcategory name';
+  input.setAttribute('aria-label', `New ${category.name} subcategory`);
+  const save = el('button', 'Add'); save.type = 'submit';
+  const add = button('Add subcategory', () => { add.hidden = true; form.hidden = false; input.focus(); }, 'add-subcategory');
+  const cancel = button('Cancel', () => { form.hidden = true; add.hidden = false; input.value = ''; input.setCustomValidity(''); add.focus(); });
+  input.oninput = () => input.setCustomValidity('');
+  form.append(input, save, cancel);
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!ready) return;
+    const name = input.value.trim();
+    if (!name) { input.setCustomValidity('Enter a name.'); input.reportValidity(); return; }
+    if (ordered(categories, category.id).some(child => child.name.toLowerCase() === name.toLowerCase())) {
+      input.setCustomValidity('That subcategory already exists.'); input.reportValidity(); return;
+    }
+    const siblings = ordered(categories, category.id, true);
+    const ref = catRef(crypto.randomUUID());
+    watchWrite(ref.set({ name, parentId: category.id, order: Math.max(-1, ...siblings.map(child => child.order)) + 1, archived: false, createdAt: firebase.firestore.FieldValue.serverTimestamp() }), 'Subcategory');
+    input.value = ''; form.hidden = true; add.hidden = false; add.focus();
+  };
+  panel.append(el('div', undefined, 'subcategory-list'), add, form);
+  card.append(main, panel); $('cards').append(card);
+  return card;
 }
 async function prepareCategories() {
   if (preparing || !user || snapshots.categories?.metadata.fromCache || FIXED_CATEGORIES.every(c => categories.some(saved => saved.id === c.id))) return;
@@ -104,6 +167,7 @@ async function boot() {
     auth.onAuthStateChanged(current => {
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
       snapshots = { categories: null, entries: null }; user = current; preparing = false; setAccountMenu(false); $('toast').hidden = true; lastUndo = null;
+      $('cards').replaceChildren(); document.querySelectorAll('.count-feedback').forEach(node => node.remove());
       clearError(); render();
       if (!user) return;
       const owner = session;
