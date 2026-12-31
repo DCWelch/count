@@ -73,7 +73,7 @@ test('a failed release download keeps the previous offline shell usable', async 
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click();
   await expect(total(page)).toHaveText('1'); await synced(page);
   await release(request, { tag: 'broken', failAsset: 'styles.css' });
-  await page.locator('#account-toggle').click();
+  await page.locator('#navigation-toggle').click();
   await page.getByRole('button', { name: 'Check for updates' }).click();
   await expect(page.locator('#update-status')).toContainText('Could not download the update');
   await expect(page.locator('html')).toHaveAttribute('data-offline-ready', 'true');

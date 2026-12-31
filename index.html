@@ -29,21 +29,19 @@
     <section id="counter" hidden>
       <header>
         <div id="navigation-control">
-          <button id="navigation-toggle" type="button" aria-label="Navigation" aria-expanded="false" aria-controls="navigation-menu"><span class="hamburger-icon" aria-hidden="true"></span></button>
-          <nav id="navigation-menu" aria-label="Main navigation" hidden>
-            <button type="button" class="navigation-option" aria-disabled="true">Counts</button>
-            <button type="button" class="navigation-option" aria-disabled="true">Stats</button>
-          </nav>
-        </div>
-        <div id="account-control">
-          <button id="account-toggle" aria-label="Account" aria-expanded="false" aria-controls="account-menu"><span id="account-initial" aria-hidden="true"></span></button>
-          <div id="account-menu" hidden>
-            <p id="account"></p>
-            <p id="status" class="fine" role="status" hidden></p>
-            <button id="sign-out">Sign out</button>
-            <button id="app-update" type="button">Check for updates</button>
-            <p id="update-status" class="fine" role="status" hidden></p>
+          <div id="navigation-panel" inert aria-hidden="true">
+            <nav id="navigation-menu" aria-label="Main navigation">
+              <button id="show-counts" type="button" class="navigation-option">Counts</button>
+              <button id="show-stats" type="button" class="navigation-option">Stats</button>
+              <button id="app-update" type="button" class="navigation-option">Check for updates</button>
+              <button id="sign-out" type="button" class="navigation-option">Sign Out</button>
+              <p id="navigation-status" class="fine" role="status" hidden></p>
+              <p id="update-status" class="fine" role="status" hidden></p>
+              <p id="status" class="fine" role="status" hidden></p>
+              <p id="account"></p>
+            </nav>
           </div>
+          <button id="navigation-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navigation-panel"><span class="dropdown-arrow" aria-hidden="true"></span></button>
         </div>
       </header>
       <div id="cards"></div>

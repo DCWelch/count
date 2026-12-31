@@ -25,19 +25,18 @@ function updateStatus() {
   $('status').hidden = !message;
   document.documentElement.dataset.synced = String(!!user && ready && !fromCache && !pending && navigator.onLine);
 }
-function setAccountMenu(open, restoreFocus = false) {
-  if (open) setNavigationMenu(false);
-  $('account-menu').hidden = !open;
-  $('account-toggle').setAttribute('aria-expanded', String(open));
-  if (open) $('sign-out').focus();
-  else if (restoreFocus) $('account-toggle').focus();
-}
 function setNavigationMenu(open, restoreFocus = false) {
-  if (open) setAccountMenu(false);
-  $('navigation-menu').hidden = !open;
+  $('navigation-control').classList.toggle('is-open', open);
+  $('navigation-panel').inert = !open;
+  $('navigation-panel').setAttribute('aria-hidden', String(!open));
   $('navigation-toggle').setAttribute('aria-expanded', String(open));
-  if (open) $('navigation-menu').querySelector('button').focus();
-  else if (restoreFocus) $('navigation-toggle').focus();
+  if (open) requestAnimationFrame(() => requestAnimationFrame(() => {
+    if ($('navigation-toggle').getAttribute('aria-expanded') === 'true' && $('navigation-control').contains(document.activeElement)) $('show-counts').focus({ preventScroll: true });
+  }));
+  else {
+    $('navigation-status').hidden = true;
+    if (restoreFocus) $('navigation-toggle').focus();
+  }
 }
 function render() {
   updateStatus();
@@ -45,7 +44,6 @@ function render() {
   $('welcome').hidden = !!user;
   if (!user) return;
   $('account').textContent = user.email || 'Signed in';
-  $('account-initial').textContent = (user.displayName || user.email || 'Account').trim().charAt(0).toUpperCase();
   const sums = totals(entries);
   for (const category of FIXED_CATEGORIES) {
     const card = $(`card-${category.id}`) || createCard(category);
@@ -254,7 +252,7 @@ async function boot() {
     await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     auth.onAuthStateChanged(current => {
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
-      snapshots = { categories: null, entries: null }; user = current; preparing = false; setAccountMenu(false); setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
+      snapshots = { categories: null, entries: null }; user = current; preparing = false; setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
       $('cards').replaceChildren(); document.querySelectorAll('.count-feedback').forEach(node => node.remove());
       clearError(); render();
       if (!user) return;
@@ -288,20 +286,19 @@ async function boot() {
     error(new Error(`Count needs persistent browser storage to save offline safely (${err.code || err.message}). Enable site storage, leave private browsing, and reload.`));
   }
 }
-$('account-toggle').onclick = () => setAccountMenu($('account-menu').hidden);
-$('navigation-toggle').onclick = () => setNavigationMenu($('navigation-menu').hidden);
-// These options are visual placeholders; they do not navigate yet.
-$('navigation-menu').onclick = event => { if (event.target.closest('button')) event.preventDefault(); };
+$('navigation-toggle').onclick = () => setNavigationMenu($('navigation-toggle').getAttribute('aria-expanded') !== 'true');
+$('show-counts').onclick = () => { setNavigationMenu(false, true); window.scrollTo({ top: 0 }); };
+$('show-stats').onclick = () => {
+  $('navigation-status').textContent = 'Stats coming soon.';
+  $('navigation-status').hidden = false;
+};
 document.addEventListener('click', event => {
-  if (!$('account-control').contains(event.target)) setAccountMenu(false);
   if (!$('navigation-control').contains(event.target)) setNavigationMenu(false);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !$('account-menu').hidden) setAccountMenu(false, true);
-  if (event.key === 'Escape' && !$('navigation-menu').hidden) setNavigationMenu(false, true);
+  if (event.key === 'Escape' && $('navigation-toggle').getAttribute('aria-expanded') === 'true') setNavigationMenu(false, true);
 });
 document.addEventListener('focusin', event => {
-  if (!$('account-control').contains(event.target)) setAccountMenu(false);
   if (!$('navigation-control').contains(event.target)) setNavigationMenu(false);
 });
 $('undo').onclick = () => lastUndo && undoEntry(lastUndo);

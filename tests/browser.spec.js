@@ -9,7 +9,7 @@ const coffeeTotal = page => page.locator('#card-count-coffee .total');
 const synced = page => expect(page.locator('html')).toHaveAttribute('data-synced', 'true', { timeout: 30000 });
 const offlineReady = page => expect(page.locator('html')).toHaveAttribute('data-offline-ready', 'true');
 
-test('fixed categories, account menu, offline counting and undo', async ({ page, context }) => {
+test('fixed categories, centered menu, offline counting and undo', async ({ page, context }) => {
   const failures = []; page.on('pageerror', err => failures.push(err.message));
   await page.goto('./');
   await expect(page.locator('.category-name')).toHaveText(['🍦Ice Cream', '☕Coffee', '🥤Soda']);
@@ -26,12 +26,23 @@ test('fixed categories, account menu, offline counting and undo', async ({ page,
   await expect(page.locator('.count-feedback')).toHaveCount(0);
   await expect(coffeeTotal(page)).toHaveText('1');
   await synced(page); await offlineReady(page);
-  await expect(page.locator('#account-menu')).toBeHidden();
-  await page.locator('#account-toggle').click();
-  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+  await expect(page.locator('#navigation-panel')).toBeHidden();
+  await page.locator('#navigation-toggle').click();
+  await expect(page.getByRole('button', { name: 'Sign Out', exact: true })).toBeVisible();
+  await expect(page.locator('#account-toggle')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Counts', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
+  await expect(page.locator('#navigation-status')).toHaveText('Stats coming soon.');
+  await page.screenshot({ path: 'test-results/menu-mobile.png', fullPage: true, animations: 'disabled' });
+  await page.getByRole('button', { name: 'Counts', exact: true }).click();
+  await expect(page.locator('#navigation-panel')).toBeHidden();
+  const tabBounds = await page.locator('#navigation-toggle').boundingBox();
+  expect(Math.abs(tabBounds.x + tabBounds.width / 2 - 195)).toBeLessThan(2);
+  await page.locator('#navigation-toggle').click();
+
   await page.keyboard.press('Escape');
-  await expect(page.locator('#account-menu')).toBeHidden();
-  await expect(page.locator('#account-toggle')).toBeFocused();
+  await expect(page.locator('#navigation-panel')).toBeHidden();
+  await expect(page.locator('#navigation-toggle')).toBeFocused();
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click({ clickCount: 3 });
   await expect(coffeeTotal(page)).toHaveText('4');
@@ -51,8 +62,8 @@ test('fixed categories, account menu, offline counting and undo', async ({ page,
   expect(failures).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/count-mobile.png', fullPage: true });
-  await page.locator('#account-toggle').click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.locator('#navigation-toggle').click();
+  await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign In to Count', exact: true })).toBeVisible();
   expect(await page.locator('body').innerText()).toBe('Sign In to Count');
   const bounds = await page.locator('#sign-in').boundingBox();
