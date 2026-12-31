@@ -1,0 +1,17 @@
+const CACHE = 'count-shell-v7';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './feedback.mjs', './sounds/count-pop.wav', './model.mjs', './config.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './fonts/google-fonts.css', './fonts/lobster-two-regular.ttf', './fonts/lobster-two-bold.ttf', './assets/icecream.png', './assets/coffee.png', './assets/soda.png', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js'];
+self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));
+// Activate updates only once old tabs close, keeping each app version consistent.
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await Promise.all((await caches.keys()).filter(key => key.startsWith('count-shell-') && key !== CACHE).map(key => caches.delete(key)));
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (event.request.mode === 'navigate') return (await cache.match('./index.html')) || fetch(event.request);
+    return (await cache.match(event.request)) || fetch(event.request);
+  })());
+});

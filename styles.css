@@ -26,7 +26,9 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #6959ff; outlin
 .navigation-option { display: block; width: 100%; border: 0; text-align: left; color: var(--brand-dark); cursor: default; }
 #account { font-size: 14px; margin: 0 0 12px; overflow-wrap: anywhere; }
 #status { margin: 0 0 12px; }
-#sign-out { width: 100%; text-align: left; font-size: 13px; }
+#sign-out, #app-update { width: 100%; text-align: left; font-size: 13px; }
+#app-update { margin-top: 8px; }
+#update-status { margin: 10px 0 0; }
 #cards { display: grid; gap: 12px; }
 .card { cursor: pointer; }
 #card-count-ice-cream { --card-image: url('./assets/icecream.png'); }
@@ -48,14 +50,17 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #6959ff; outlin
 .plus-icon::after { width: 2px; height: 18px; left: 8px; top: 0; }
 .subcategories { width: 90%; margin: 0 auto; padding: 8px 16px 16px; background: white; border: 1px solid #e2deec; border-top: 0; border-radius: 0 0 14px 14px; cursor: default; }
 .subcategory-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
-.subcategory-label-group { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.subcategory-label-group { position: relative; display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .subcategory-name { min-width: 0; min-height: 40px; padding: 4px 0; border: 0; text-align: left; font-size: 15px; overflow-wrap: anywhere; }
 .subcategory-name:hover { background: transparent; }
-.subcategory-delete { flex: 0 0 32px; width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; color: #c62828; font: 700 18px Arial, sans-serif; }
+.subcategory-delete { position: absolute; left: -14px; top: 50%; transform: translateY(-50%); width: 28px; min-height: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; color: #c62828; z-index: 1; }
+.delete-icon { position: relative; width: 10px; height: 10px; }
+.delete-icon::before, .delete-icon::after { content: ''; position: absolute; top: 4px; left: 0; width: 10px; height: 2px; background: currentColor; border-radius: 1px; transform: rotate(45deg); }
+.delete-icon::after { transform: rotate(-45deg); }
 .subcategory-delete:hover { background: #fdeaea; }
-.subcategory-edit { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.subcategory-edit { display: flex; align-items: center; flex: 1; min-width: 0; padding-left: 16px; }
 .subcategory-edit input { flex: 1; min-width: 0; width: 0; padding: 8px; border: 1px solid #e2deec; border-radius: 8px; font: inherit; font-size: 15px; color: inherit; }
-.subcategory-edit button { min-height: 36px; padding: 6px 8px; font-size: 12px; }
+.subcategory-name { touch-action: manipulation; }
 .subcategory-total { font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
 .subcategory-row .count-button { width: 44px; height: 44px; }
 .add-subcategory { display: block; width: 100%; margin: 8px auto 0; padding: 11px 14px; font-size: 13px; color: #777582; border: 0; text-align: center; }

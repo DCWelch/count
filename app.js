@@ -1,5 +1,6 @@
 import { totals, ordered, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from './model.mjs';
 import { countFeedback } from './feedback.mjs';
+import { startAppUpdates } from './updates.mjs';
 
 window.countBooted = true;
 const $ = id => document.getElementById(id);
@@ -7,12 +8,13 @@ const el = (tag, text, className) => { const node = document.createElement(tag);
 const button = (text, action, className) => { const b = el('button', text, className); b.type = 'button'; b.onclick = action; return b; };
 let db, auth, user, categories = [], entries = [], unsubscribers = [], ready = false, pending = 0, fromCache = true, lastUndo = null, toastTimer;
 let snapshots = { categories: null, entries: null };
-let session = 0, preparing = false;
+let session = 0, preparing = false, unsettledWrites = 0;
 function error(err) { $('error').textContent = err.message || String(err); $('error').hidden = false; }
 function clearError() { $('error').hidden = true; }
 function watchWrite(promise, label = 'Change', onFailure) {
   const owner = session;
-  promise.catch(err => { if (owner !== session) return; onFailure?.(); error(new Error(`${label} could not sync (${err.code || err.message}). Check your connection and Firebase rules before retrying.`)); });
+  unsettledWrites++;
+  promise.catch(err => { if (owner !== session) return; onFailure?.(); error(new Error(`${label} could not sync (${err.code || err.message}). Check your connection and Firebase rules before retrying.`)); }).finally(() => { unsettledWrites--; });
 }
 const catRef = id => db.collection('users').doc(user.uid).collection('categories').doc(id);
 const entryRef = id => db.collection('users').doc(user.uid).collection('entries').doc(id);
@@ -56,41 +58,56 @@ function render() {
       if (!row) {
         row = el('div', undefined, 'subcategory-row'); row.id = `subcategory-${child.id}`; row.dataset.id = child.id;
         const labelGroup = el('div', undefined, 'subcategory-label-group');
-        const remove = button('X', () => archiveSubcategory(child.id), 'subcategory-delete'); remove.hidden = true;
+        const remove = button('', () => { closeEdit(); archiveSubcategory(child.id); }, 'subcategory-delete'); remove.hidden = true;
+        const cross = el('span', undefined, 'delete-icon'); cross.setAttribute('aria-hidden', 'true'); remove.append(cross);
         remove.setAttribute('aria-label', `Delete ${child.name}`);
         const label = button(child.name, () => {}, 'subcategory-name');
         label.setAttribute('aria-label', `Edit ${child.name}`);
         const edit = el('form', undefined, 'subcategory-edit'); edit.hidden = true;
-        const input = el('input'); input.required = true; input.maxLength = 60; input.setAttribute('aria-label', `Rename ${child.name}`);
-        const save = el('button', 'Save'); save.type = 'submit'; save.className = 'subcategory-save';
-        const cancel = button('Cancel', () => {
-          edit.hidden = true; remove.hidden = true; label.hidden = false; input.setCustomValidity(''); label.focus();
-        }, 'subcategory-cancel');
+        const input = el('input'); input.maxLength = 60; input.setAttribute('aria-label', `Rename ${child.name}`);
+        let originalName = '';
+        function closeEdit(restoreFocus = false) {
+          edit.hidden = true; remove.hidden = true; label.hidden = false; input.setCustomValidity('');
+          if (restoreFocus) label.focus();
+        }
+        function finishEdit(restoreFocus = false) {
+          if (edit.hidden) return;
+          const name = input.value.trim();
+          const current = categories.find(item => item.id === child.id);
+          // An unchanged draft must not overwrite a rename received from another device.
+          if (!name || name === originalName || !current || current.archived) { closeEdit(restoreFocus); return; }
+          if (!ready) { error(new Error('Name was not saved. Wait for your data to load and try again.')); closeEdit(restoreFocus); return; }
+          if (current.name !== originalName) { error(new Error('This subcategory changed on another device. Please edit its updated name.')); closeEdit(restoreFocus); return; }
+          if (ordered(categories, category.id).some(sibling => sibling.id !== child.id && sibling.name.trim().toLowerCase() === name.toLowerCase())) {
+            error(new Error('Name was not saved: that subcategory already exists.')); closeEdit(restoreFocus); return;
+          }
+          clearError();
+          watchWrite(catRef(child.id).update({ name }), 'Rename subcategory');
+          closeEdit(restoreFocus);
+        }
         input.oninput = () => input.setCustomValidity('');
-        edit.append(input, save, cancel);
+        edit.append(input);
         const beginEdit = () => {
           if (!ready) return;
+          clearError();
           label.hidden = true; remove.hidden = false; edit.hidden = false;
-          input.value = categories.find(item => item.id === child.id)?.name || child.name;
+          originalName = categories.find(item => item.id === child.id)?.name || child.name;
+          input.value = originalName;
           input.focus(); input.select();
         };
         label.ondblclick = beginEdit;
         label.onkeydown = event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginEdit(); }
         };
-        edit.onsubmit = event => {
-          event.preventDefault();
-          if (!ready) return;
-          const name = input.value.trim();
-          if (!name) { input.setCustomValidity('Enter a name.'); input.reportValidity(); return; }
-          if (ordered(categories, category.id).some(sibling => sibling.id !== child.id && sibling.name.toLowerCase() === name.toLowerCase())) {
-            input.setCustomValidity('That subcategory already exists.'); input.reportValidity(); return;
-          }
-          if (name !== categories.find(item => item.id === child.id)?.name) {
-            watchWrite(catRef(child.id).update({ name }), 'Rename subcategory');
-          }
-          edit.hidden = true; remove.hidden = true; label.hidden = false; label.focus();
+        input.onkeydown = event => {
+          if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeEdit(true); }
         };
+        // Deleting should not first save a half-edited name. Keep the field's
+        // focus on pointer-down so the click can archive before blur hides X.
+        remove.onpointerdown = event => event.preventDefault();
+        input.onblur = event => { if (event.relatedTarget !== remove) finishEdit(); };
+        remove.onblur = event => { if (event.relatedTarget !== input) finishEdit(); };
+        edit.onsubmit = event => { event.preventDefault(); finishEdit(true); };
         labelGroup.append(remove, label, edit);
         const controls = el('div', undefined, 'card-count');
         controls.append(el('span', '0', 'subcategory-total'), countButton(child.name, category.id, child.id));
@@ -105,7 +122,6 @@ function render() {
       remove.disabled = !ready || count > 0;
       remove.title = count > 0 ? 'Delete is available when the count is 0.' : `Delete ${child.name}`;
       row.querySelector('.subcategory-edit input').setAttribute('aria-label', `Rename ${child.name}`);
-      row.querySelector('.subcategory-save').disabled = !ready;
       row.querySelector('.subcategory-total').textContent = String(count);
       const countControl = row.querySelector('.count-button');
       countControl.disabled = !ready;
@@ -285,17 +301,8 @@ document.addEventListener('focusin', event => {
 $('undo').onclick = () => lastUndo && undoEntry(lastUndo);
 window.addEventListener('online', updateStatus); window.addEventListener('offline', updateStatus);
 boot();
-if ('serviceWorker' in navigator) {
-  const failed = () => { document.documentElement.dataset.offlineReady = 'false'; $('offline-warning').textContent = 'Offline app download failed. Reconnect and reload before going offline.'; $('offline-warning').hidden = false; };
-  document.documentElement.dataset.offlineReady = 'false';
-  navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(registration => {
-    if (registration.active) { document.documentElement.dataset.offlineReady = 'true'; return; }
-    const worker = registration.installing || registration.waiting;
-    if (!worker) { failed(); return; }
-    const check = () => {
-      if (worker.state === 'activated') document.documentElement.dataset.offlineReady = 'true';
-      if (worker.state === 'redundant') failed();
-    };
-    worker.addEventListener('statechange', check); check();
-  }).catch(failed);
-} else { $('offline-warning').textContent = 'This browser cannot save the app for offline opening.'; $('offline-warning').hidden = false; }
+startAppUpdates({
+  canReload: () => !unsettledWrites && !preparing && (!user || (ready && !pending && !fromCache))
+    && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
+    && ![...document.querySelectorAll('.subcategory-edit, .subcategory-form')].some(form => !form.hidden)
+});
