@@ -15,7 +15,7 @@ test('fixed categories, account menu, offline counting and undo', async ({ page,
   await expect(page.locator('.category-name')).toHaveText(['🍦Ice Cream', '☕Coffee', '🥤Soda']);
   await expect(page.locator('#pending-dot')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Your counts' })).toHaveCount(0);
-  await expect(page.locator('#history summary')).toHaveText('Counting history');
+  await expect(page.locator('#history summary')).toHaveText('Counting History');
   await expect(page.getByRole('button', { name: 'Count Coffee', exact: true })).toBeEnabled();
   await expect(page.locator('select')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Past entry|Manage categories/ })).toHaveCount(0);

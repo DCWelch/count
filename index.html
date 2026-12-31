@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f8f4">
+  <meta name="theme-color" content="#6959FF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="description" content="A little place to count the things in your life.">
@@ -11,6 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="./fonts/lobster-two-regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./fonts/google-fonts.css">
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./vendor/firebase-app-compat.js"></script>
   <script defer src="./vendor/firebase-auth-compat.js"></script>
@@ -36,7 +38,7 @@
         </div>
       </header>
       <div id="cards"></div>
-      <details id="history"><summary>Counting history</summary><ul id="entries"></ul></details>
+      <details id="history"><summary>Counting History</summary><ul id="entries"></ul></details>
       <p id="offline-warning" class="fine" role="status" hidden></p>
     </section>
   </main>
