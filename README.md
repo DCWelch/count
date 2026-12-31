@@ -1,5 +1,13 @@
 # Count
 
+> "Strength does not come from physical capacity. It comes from counting."
+>
+> — Mahatma Gandhi
+
+**https://dcwelch.io/count/**
+
+***
+
 A small, mobile-first counting app for **https://dcwelch.io/count/**. Vanilla HTML, CSS and JavaScript, Google sign-in, Cloud Firestore, and an offline PWA. No production build step, custom backend, or frontend framework.
 
 The interface uses **Lobster Two** from Google Fonts, bundled locally in `fonts/` with its OFL license for offline use. The main brand color is **#6959FF**, including the app icons, buttons, account circle, and undo popup; the floating **+1** remains green. Main card rows use the supplied `assets/icecream.png`, `assets/coffee.png`, and `assets/soda.png` backgrounds with a light readability overlay; subcategory panels stay plain. These images and both font weights are included in the service-worker cache.
