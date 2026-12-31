@@ -88,14 +88,20 @@ function render() {
         input.oninput = () => input.setCustomValidity('');
         edit.append(input);
         const beginEdit = () => {
-          if (!ready) return;
+          if (!ready || !edit.hidden) return;
           clearError();
           label.hidden = true; remove.hidden = false; edit.hidden = false;
           originalName = categories.find(item => item.id === child.id)?.name || child.name;
           input.value = originalName;
           input.focus(); input.select();
         };
-        label.ondblclick = beginEdit;
+        row.onclick = event => {
+          if (!event.target.closest('.count-button, .subcategory-delete, .subcategory-edit')) beginEdit();
+        };
+        // Clicking blank space in the same row must not blur and reopen a draft.
+        row.onpointerdown = event => {
+          if (!edit.hidden && !event.target.closest('button, input, .subcategory-edit')) event.preventDefault();
+        };
         label.onkeydown = event => {
           if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginEdit(); }
         };
