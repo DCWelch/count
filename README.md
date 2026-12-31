@@ -1,2 +1,103 @@
-# count
-a counting app
+# Count
+
+A small, mobile-first counting app for **https://dcwelch.io/count/**. Vanilla HTML, CSS and JavaScript, Google sign-in, Cloud Firestore, and an offline PWA. No production build step, custom backend, or frontend framework.
+
+## Firebase setup (required before use)
+
+The supplied public web configuration for **count-1d0a8** is already in `config.js`. Firebase web API keys identify a project; they are not administrative secrets. Security comes from Authentication and the deployed database rules. Never add service-account keys to this repository.
+
+1. In Firebase Console → Authentication → Sign-in method, enable **Google**, select a support email, and save. Complete any Google consent-screen setup requested by the console.
+2. In Authentication → Settings → Authorized domains, add **dcwelch.io**. Add **localhost** and **127.0.0.1** only if using live Google sign-in for local development. Keep `count-1d0a8.firebaseapp.com` as the configured auth domain. The OAuth handler is `https://count-1d0a8.firebaseapp.com/__/auth/handler`.
+3. Open Firestore Database → the **(default)** database → Rules. Replace the rules with the complete contents of [`firestore.rules`](firestore.rules), then **Publish**. Do not leave the database in open test mode. No composite indexes are needed. The existing Standard database in `us-east1` works as-is.
+4. Alternatively deploy rules with the optional development tools: `npm ci`, `npx firebase login`, then `npx firebase deploy --only firestore:rules --project count-1d0a8`. This changes live access rules; review the file first.
+5. After publishing the website, sign in, add a category and a count, and wait for **All changes synced** and **App saved for offline use** before testing offline reopening.
+
+Sign-in uses a popup to avoid the cross-domain redirect-storage problem on GitHub Pages. Allow popups. If an installed app or embedded browser refuses sign-in, open the site in Safari/Chrome and sign in there; an installed app may have separate storage and require its own initial sign-in. First sign-in requires internet. See [Firebase Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) and [redirect restrictions](https://firebase.google.com/docs/auth/web/redirect-best-practices).
+
+## GitHub Pages
+
+Use this as the **count** project repository. In repository Settings → Pages, select **Deploy from a branch**, the branch containing these files (typically `main`), and **/ (root)**. Ensure the account's main Pages site already serves **dcwelch.io**; the project site then inherits that domain at `/count/`. Do not set this project's custom domain to `dcwelch.io` or add a project `CNAME` just to obtain the subpath. If your existing domain uses a different hosting arrangement, make sure it serves these files under `/count/`.
+
+The manifest uses `/count/` for its ID, start URL and scope. Asset URLs are relative; the service worker lives at `/count/sw.js` and controls only `/count/`. `.nojekyll` allows the static files to be served directly. HTTPS is required outside localhost.
+
+Nothing has been deployed automatically by this implementation.
+
+## Using Count
+
+- Add categories in **Manage categories**. Tap **+** on a card to count once. If it has subcategories, choose one, or choose **Just [category]** for an unclassified count.
+- Manage categories and subcategories: rename, move up/down, archive, or restore. Subcategories have one level. Archiving a parent hides its children too; historical data remains available after restoration.
+- Use **Undo** in the confirmation or expand **Recent entries** to undo any of the 30 most recent active entries in the selected period. Undo is permanent for that event; add another count to correct an accidental undo.
+- **Past entry** accepts a local date/time and an integer quantity from 1–9,999. Time zone is the device's current zone. A daylight-saving gap is rejected; an ambiguous repeated hour uses the earlier occurrence. Travel entries in another zone would need a future explicit zone picker.
+- The period selector defaults to **All time** and includes calendar years present in the ledger. Years are based on each event's recorded local date, not the viewer's current zone. Nothing is deleted at New Year.
+- Category totals include both direct counts and subcategory counts. Archived subcategories with counts stay visible in the breakdown. Recent entry names reflect current category names.
+- iOS: open in Safari → Share → **Add to Home Screen**. Android: Chrome's menu → **Install app** / **Add to Home screen** (wording varies). There is no custom installation prompt.
+
+## Data and conflict handling
+
+All data is under the signed-in user's ID:
+
+```text
+users/{uid}/categories/{categoryId}
+  name: string (1–60 characters)
+  parentId: null | root category ID
+  order: nonnegative integer
+  archived: boolean
+  createdAt: server timestamp
+
+users/{uid}/entries/{eventId}
+  categoryId: root category ID
+  subcategoryId: null | child category ID
+  quantity: positive integer
+  occurredAt: timestamp (the actual occurrence, from the device clock)
+  createdAt: server timestamp (set when the server accepts the write)
+  localDate: YYYY-MM-DD at occurrence in the selected device zone
+  timeZone: IANA zone name
+  utcOffsetMinutes: signed offset east of UTC at occurrence
+  voided: boolean
+```
+
+Every intentional count gets a random UUID. Firestore retries the same document write, so reconnection does not create extra events. Different devices append independent events instead of competing to update a total. Totals are derived from non-voided events. Retrospective quantity can represent several occurrences at the supplied timestamp.
+
+Undo only changes `voided` to `true`. Repeated or concurrent undo is idempotent. Rules prohibit event payload edits, unvoiding, deletion, category reparenting, and category deletion. Categories can be renamed/archived without touching event history. Rules enforce ownership, field shapes, valid parent references, positive quantities, and creation timestamps. Offline entries for a category archived on another device are intentionally accepted. Device clocks should be accurate: server rules reject occurrence timestamps more than five minutes ahead of server time. Local-date/zone consistency is constructed by the client; security rules do not perform IANA time-zone calculations.
+
+Renaming/archiving the same category concurrently uses Firestore's last-write-wins behavior. Reordering updates sibling ranks in a batch; concurrent ordering may be overwritten, with ID-based tie-breaking for a stable display. This affects presentation, never counts. There is no transaction or shared increment in the count path.
+
+## Offline behavior and limits
+
+- Firebase SDK **12.7.0** browser files are checked into `vendor/`, so runtime startup does not depend on a CDN. The service worker caches the entire essential shell atomically, including icons and SDK files.
+- Firestore uses persistent IndexedDB storage with multi-tab synchronization and an unlimited SDK cache size. Authentication uses local persistence. Listeners render local writes immediately and show pending-document counts until server acknowledgement. The indicator counts pending documents, not individual network operations.
+- If persistent storage fails, counting is not enabled. Errors from rejected writes are shown explicitly; Firestore rolls back rejected writes. Correct configuration before retrying. The app blocks its sign-out action while offline, disconnected, or awaiting writes.
+- After initial sign-in/sync and the offline-ready message, the app can close and reopen offline. Normal close/reopen preserves committed IndexedDB writes. Abrupt browser/OS termination before a disk transaction commits is not a guaranteed durable save; no browser app can promise zero loss in that case.
+- Browser storage can be evicted or cleared, private browsing may not persist it, and free disk space matters. A best-effort persistent-storage request follows sign-in. **Unsynced changes exist only on that device**: do not clear site data or uninstall before syncing. Sync resumes while the app is open and connected; there is no promised background sync when it is closed.
+- The cache remains on a trusted device after sign-out; the UI clears, but sign-out is not secure erasure of browser storage. Clear site data only after confirming all writes have synced if you need to remove local data. User-scoped paths prevent the app from showing one account's records to another.
+- A device can only show data it has downloaded. The initial complete online sync loads the user's categories and entire event ledger. This deliberately simple version is appropriate for modest personal usage; very large histories increase initial reads, memory and cache usage. Monitor Firebase's free-tier usage; pagination/aggregation can be added later without changing event IDs. Offline state does not imply the device has the latest data from other devices.
+
+Reference: [Firebase offline persistence and conflict behavior](https://firebase.google.com/docs/firestore/manage-data/enable-offline).
+
+## Local preview and development checks
+
+For a preview with the real configured Firebase project, run `node tests/server.mjs`, then open **http://127.0.0.1:4173/count/**. Node is only a development convenience; deployment needs the static files alone. Do not open `index.html` with `file://`.
+
+Optional test dependencies require Node and Java 21+ for Firebase's emulator. They are development-only:
+
+```sh
+npm ci
+npm test
+npx playwright install chromium
+npm run test:rules
+npx firebase emulators:exec --only firestore,auth --project demo-count "npx playwright test"
+```
+
+The tests use **demo-count**, not the live project. The browser test server substitutes emulator configuration and automatic anonymous test login only in its served responses when `COUNT_EMULATORS=1`. The production files have no emulator switch or anonymous login. `npm run test:browser` assumes both emulators are already running with the demo project.
+
+Tests cover totals/year boundaries/validation, user isolation and rule validation, browser offline reload/reconnection, a complete browser close/reopen with pending writes, two-device convergence, undo, past entries, subcategories and archive/restore. A mobile screenshot is written to ignored `test-results/`.
+
+The compatible Firebase CLI 15 development dependency currently has upstream transitive dependency audit findings. It is not loaded by the app or needed for hosting; `npm audit --omit=dev` reports no production npm dependencies with advisories. Reassess the optional CLI dependencies when upgrading the test environment. The vendored browser SDK is separate from npm's audit coverage.
+
+Before launch also manually check real Google sign-in, a second physical device, iOS/Android installation, offline close/reopen, and sign-out after sync. Emulators cannot verify your actual authorized domains, published rules, popup restrictions, or mobile browser storage policies.
+
+## Updating
+
+Increment `CACHE` in `sw.js` whenever a shell file changes, including configuration or SDK files. A new worker preloads the complete new version, then waits until old tabs/windows close before activating. Close all Count tabs/installed windows and reopen to adopt it. Do not clear site data to force an update while counts are pending. Keep the asset list synchronized when adding runtime files.
+
+Pinned Firebase files came from `https://www.gstatic.com/firebasejs/12.7.0/` (`firebase-app-compat.js`, `firebase-auth-compat.js`, `firebase-firestore-compat.js`). Keep them on the same version when upgrading, retain their license notices, and rerun offline tests. `vendor/LICENSE.firebase` contains the upstream Apache 2.0 license.

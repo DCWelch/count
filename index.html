@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8f4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="A little place to count the things in your life.">
+  <title>Count</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./vendor/firebase-app-compat.js"></script>
+  <script defer src="./vendor/firebase-auth-compat.js"></script>
+  <script defer src="./vendor/firebase-firestore-compat.js"></script>
+  <script defer src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <header><a class="wordmark" href="./">Count<span>.</span></a><span id="status" role="status">Opening…</span></header>
+    <p id="error" role="alert" hidden></p>
+    <section id="welcome" hidden>
+      <p class="eyebrow">THE LITTLE THINGS ADD UP</p>
+      <h1>Keep a little<br>count of life.</h1>
+      <p>Coffees, cold swims, books finished.<br>Whatever counts to you.</p>
+      <button id="sign-in" class="primary">Continue with Google</button>
+      <p class="fine">Your counts, on your devices. After your first sign-in and sync, you can keep counting offline. Use a trusted device: data is saved in this browser.</p>
+    </section>
+    <section id="counter" hidden>
+      <div class="heading"><div><p class="eyebrow">MAKE IT COUNT</p><h1>Your counts</h1></div><label class="period">Period<select id="year" aria-label="Count period"><option value="all">All time</option></select></label></div>
+      <div class="toolbar"><button id="retrospective">＋ Past entry</button><button id="manage">Manage categories</button></div>
+      <p id="empty" class="empty" hidden>Start with something you’d like to count.<br><button id="first-category" class="primary">Add a category</button></p>
+      <div id="cards"></div>
+      <details id="history"><summary>Recent entries <span class="fine">· undo a count</span></summary><ul id="entries"></ul></details>
+      <footer><span id="account"></span><button id="sign-out">Sign out</button></footer>
+    </section>
+    <p id="offline-ready" class="fine" role="status"></p>
+  </main>
+  <dialog id="dialog"><form id="dialog-form"><div class="dialog-heading"><h2 id="dialog-title"></h2><button type="button" id="close-dialog" aria-label="Close">✕</button></div><div id="dialog-body"></div></form></dialog>
+  <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+  <script>window.addEventListener('load', () => { if (!window.countBooted) document.getElementById('error').textContent = 'Count could not start. Reconnect and reload this page.', document.getElementById('error').hidden = false; });</script>
+</body>
+</html>

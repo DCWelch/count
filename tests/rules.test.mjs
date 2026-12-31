@@ -1,0 +1,41 @@
+import { before, after, test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+let env, alice, bob;
+const category = (parentId = null) => ({ name: 'Coffee', parentId, order: 0, archived: false, createdAt: serverTimestamp() });
+const entry = (overrides = {}) => ({ categoryId: 'coffee', subcategoryId: null, quantity: 1, occurredAt: Timestamp.now(), createdAt: serverTimestamp(), localDate: '2026-12-30', timeZone: 'America/New_York', utcOffsetMinutes: -300, voided: false, ...overrides });
+before(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-count', firestore: { rules: await readFile(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+  alice = env.authenticatedContext('alice').firestore(); bob = env.authenticatedContext('bob').firestore();
+  await setDoc(doc(alice, 'users/alice/categories/coffee'), category());
+  await setDoc(doc(alice, 'users/alice/categories/matcha'), category('coffee'));
+});
+after(async () => { await env?.cleanup(); });
+test('only the owner can read or write', async () => {
+  await assertSucceeds(getDoc(doc(alice, 'users/alice/categories/coffee')));
+  await assertFails(getDoc(doc(bob, 'users/alice/categories/coffee')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'users/alice/categories/coffee')));
+  await assertFails(setDoc(doc(bob, 'users/alice/entries/foreign'), entry()));
+});
+test('events are valid, immutable except for idempotent undo, and undeletable', async () => {
+  const ref = doc(alice, 'users/alice/entries/valid');
+  await assertSucceeds(setDoc(ref, entry({ subcategoryId: 'matcha' })));
+  await assertFails(updateDoc(ref, { quantity: 50 }));
+  await assertSucceeds(updateDoc(ref, { voided: true }));
+  await assertSucceeds(updateDoc(ref, { voided: true }));
+  await assertFails(updateDoc(ref, { voided: false }));
+  await assertFails(deleteDoc(ref));
+});
+test('reject invalid quantities, references, extra fields, timestamps and nesting', async () => {
+  for (const [i, change] of [{ quantity: 0 }, { quantity: 1.5 }, { categoryId: 'missing' }, { subcategoryId: 'coffee' }, { extra: true }, { createdAt: Timestamp.fromMillis(1) }, { occurredAt: Timestamp.fromMillis(Date.now() + 3600000) }, { voided: true }].entries()) {
+    await assertFails(setDoc(doc(alice, `users/alice/entries/bad${i}`), entry(change)));
+  }
+  await assertFails(setDoc(doc(alice, 'users/alice/categories/deep'), category('matcha')));
+  await assertFails(updateDoc(doc(alice, 'users/alice/categories/matcha'), { parentId: null }));
+  await assertFails(deleteDoc(doc(alice, 'users/alice/categories/coffee')));
+});
+test('rename/archive preserves historical events and accepts delayed offline counts', async () => {
+  await assertSucceeds(updateDoc(doc(alice, 'users/alice/categories/coffee'), { name: 'Tea', archived: true }));
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/entries/delayed'), entry({ subcategoryId: 'matcha' })));
+});
