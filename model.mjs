@@ -26,3 +26,13 @@ export function eventFields(categoryId, subcategoryId, quantity, date) {
   if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now() + 60000) throw new Error('Choose a date and time in the past.');
   return { categoryId, subcategoryId, quantity, localDate: localDate(date), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, utcOffsetMinutes: -date.getTimezoneOffset(), voided: false };
 }
+export const FIXED_CATEGORIES = Object.freeze([
+  { id: 'count-ice-cream', name: 'Ice Cream' },
+  { id: 'count-coffee', name: 'Coffee' },
+  { id: 'count-soda', name: 'Soda' }
+]);
+// Include matching legacy roots without rewriting events or counting children twice.
+export function fixedCategoryTotal(category, categories, sums) {
+  const ids = new Set([category.id, ...categories.filter(c => c.parentId === null && c.name.trim().toLowerCase() === category.name.toLowerCase()).map(c => c.id)]);
+  return [...ids].reduce((sum, id) => sum + (sums.get(id) || 0), 0);
+}

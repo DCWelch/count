@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { totals, ordered, localDate, localInput, parseLocalInput, eventFields } from '../model.mjs';
+import { totals, ordered, localDate, localInput, parseLocalInput, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from '../model.mjs';
+
+test('fixed cards include matching legacy roots without double-counting children', () => {
+  const coffee = FIXED_CATEGORIES.find(c => c.name === 'Coffee');
+  const categories = [
+    { id: coffee.id, name: 'Coffee', parentId: null },
+    { id: 'legacy', name: ' coffee ', parentId: null, archived: true },
+    { id: 'child', name: 'Coffee', parentId: 'legacy' },
+    { id: 'unrelated', name: 'Books', parentId: null }
+  ];
+  const sums = new Map([[coffee.id, 2], ['legacy', 3], ['child', 3], ['unrelated', 8]]);
+  assert.equal(fixedCategoryTotal(coffee, categories, sums), 5);
+  assert.equal(fixedCategoryTotal(FIXED_CATEGORIES[0], categories, sums), 0);
+});
 
 test('parent includes direct and child events, undo excludes an event, years use recorded local date', () => {
   const entries = [
