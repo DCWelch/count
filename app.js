@@ -24,10 +24,18 @@ function updateStatus() {
   document.documentElement.dataset.synced = String(!!user && ready && !fromCache && !pending && navigator.onLine);
 }
 function setAccountMenu(open, restoreFocus = false) {
+  if (open) setNavigationMenu(false);
   $('account-menu').hidden = !open;
   $('account-toggle').setAttribute('aria-expanded', String(open));
   if (open) $('sign-out').focus();
   else if (restoreFocus) $('account-toggle').focus();
+}
+function setNavigationMenu(open, restoreFocus = false) {
+  if (open) setAccountMenu(false);
+  $('navigation-menu').hidden = !open;
+  $('navigation-toggle').setAttribute('aria-expanded', String(open));
+  if (open) $('navigation-menu').querySelector('button').focus();
+  else if (restoreFocus) $('navigation-toggle').focus();
 }
 function render() {
   updateStatus();
@@ -62,7 +70,7 @@ function render() {
   for (const entry of recent) {
     const row = el('li');
     const label = el('div', `${nameOf(entry.categoryId)}${entry.subcategoryId ? ` / ${nameOf(entry.subcategoryId)}` : ''} · +${entry.quantity}`);
-    label.append(el('small', `${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: entry.timeZone }).format(entry.occurredAt.toDate())} · ${entry.timeZone}${entry.pending ? ' · pending' : ''}`));
+    label.append(el('small', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: entry.timeZone }).format(entry.occurredAt.toDate())));
     row.append(label, button('Undo', () => undoEntry(entry.id))); $('entries').append(row);
   }
   if (!recent.length) $('entries').append(el('li', ready ? 'No entries yet.' : 'Loading saved entries…'));
@@ -166,7 +174,7 @@ async function boot() {
     await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     auth.onAuthStateChanged(current => {
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
-      snapshots = { categories: null, entries: null }; user = current; preparing = false; setAccountMenu(false); $('toast').hidden = true; lastUndo = null;
+      snapshots = { categories: null, entries: null }; user = current; preparing = false; setAccountMenu(false); setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
       $('cards').replaceChildren(); document.querySelectorAll('.count-feedback').forEach(node => node.remove());
       clearError(); render();
       if (!user) return;
@@ -201,14 +209,20 @@ async function boot() {
   }
 }
 $('account-toggle').onclick = () => setAccountMenu($('account-menu').hidden);
+$('navigation-toggle').onclick = () => setNavigationMenu($('navigation-menu').hidden);
+// These options are visual placeholders; they do not navigate yet.
+$('navigation-menu').onclick = event => { if (event.target.closest('button')) event.preventDefault(); };
 document.addEventListener('click', event => {
   if (!$('account-control').contains(event.target)) setAccountMenu(false);
+  if (!$('navigation-control').contains(event.target)) setNavigationMenu(false);
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !$('account-menu').hidden) setAccountMenu(false, true);
+  if (event.key === 'Escape' && !$('navigation-menu').hidden) setNavigationMenu(false, true);
 });
 document.addEventListener('focusin', event => {
   if (!$('account-control').contains(event.target)) setAccountMenu(false);
+  if (!$('navigation-control').contains(event.target)) setNavigationMenu(false);
 });
 $('undo').onclick = () => lastUndo && undoEntry(lastUndo);
 window.addEventListener('online', updateStatus); window.addEventListener('offline', updateStatus);

@@ -28,6 +28,13 @@
     </section>
     <section id="counter" hidden>
       <header>
+        <div id="navigation-control">
+          <button id="navigation-toggle" type="button" aria-label="Navigation" aria-expanded="false" aria-controls="navigation-menu"><span class="hamburger-icon" aria-hidden="true"></span></button>
+          <nav id="navigation-menu" aria-label="Main navigation" hidden>
+            <button type="button" class="navigation-option" aria-disabled="true">Counts</button>
+            <button type="button" class="navigation-option" aria-disabled="true">Stats</button>
+          </nav>
+        </div>
         <div id="account-control">
           <button id="account-toggle" aria-label="Account" aria-expanded="false" aria-controls="account-menu"><span id="account-initial" aria-hidden="true"></span></button>
           <div id="account-menu" hidden>
