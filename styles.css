@@ -1,5 +1,6 @@
 :root { font-family: "Lobster Two", Georgia, serif; --brand: #6959ff; --brand-dark: #5141dc; --brand-soft: #eeebff; color: #292733; background: #f8f7fc; font-synthesis: none; color-scheme: light; }
-* { box-sizing: border-box; }
+/* Suppress the browser's touch flash; keyboard focus outlines remain visible. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; }
 main { max-width: 680px; margin: auto; padding: 24px 24px calc(40px + env(safe-area-inset-bottom)); }
 #welcome { position: fixed; inset: 0; display: grid; place-items: center; }
