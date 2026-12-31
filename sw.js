@@ -1,4 +1,4 @@
-const CACHE = 'count-shell-v13';
+const CACHE = 'count-shell-v14';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './feedback.mjs', './sounds/count-pop.wav', './model.mjs', './config.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './fonts/google-fonts.css', './fonts/lobster-two-regular.ttf', './fonts/lobster-two-bold.ttf', './assets/icecream.png', './assets/coffee.png', './assets/soda.png', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js'];
 ASSETS.push('./updates.mjs');
 self.addEventListener('install', event => event.waitUntil((async () => {
