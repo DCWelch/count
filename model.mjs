@@ -29,7 +29,9 @@ export function eventFields(categoryId, subcategoryId, quantity, date) {
 export const FIXED_CATEGORIES = Object.freeze([
   { id: 'count-ice-cream', name: 'Ice Cream', emoji: '🍦' },
   { id: 'count-coffee', name: 'Coffee', emoji: '☕' },
-  { id: 'count-soda', name: 'Soda', emoji: '🥤' }
+  { id: 'count-soda', name: 'Soda', emoji: '🥤' },
+  { id: 'count-tea', name: 'Tea', emoji: '🍵' },
+  { id: 'count-hot-cocoa', name: 'Hot Cocoa', emoji: '🍫' }
 ]);
 // Include matching legacy roots without rewriting events or counting children twice.
 export function fixedCategoryTotal(category, categories, sums) {

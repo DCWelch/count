@@ -32,6 +32,7 @@
           <div id="navigation-panel" inert aria-hidden="true">
             <nav id="navigation-menu" aria-label="Main navigation">
               <button id="show-counts" type="button" class="navigation-option">Counts</button>
+              <button id="edit-categories" type="button" class="navigation-option">Edit</button>
               <button id="show-stats" type="button" class="navigation-option">Stats</button>
               <button id="app-update" type="button" class="navigation-option">Check for updates</button>
               <button id="sign-out" type="button" class="navigation-option">Sign Out</button>
@@ -45,10 +46,18 @@
         </div>
       </header>
       <div id="cards"></div>
+      <button id="empty-categories" type="button" hidden>Choose categories</button>
       <details id="history"><summary>Counting History</summary><ul id="entries"></ul></details>
       <p id="offline-warning" class="fine" role="status" hidden></p>
     </section>
   </main>
+  <dialog id="category-editor" aria-labelledby="category-editor-title" aria-describedby="category-editor-note">
+    <h2 id="category-editor-title">Edit categories</h2>
+    <p id="category-editor-note" class="fine">Choose what appears. Your counts stay saved.</p>
+    <p id="category-editor-error" role="alert" hidden></p>
+    <div id="category-options"></div>
+    <button id="close-category-editor" type="button" class="primary" autofocus>Done</button>
+  </dialog>
   <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
   <script>window.addEventListener('load', () => { if (!window.countBooted) document.getElementById('error').textContent = 'Count could not start. Reconnect and reload this page.', document.getElementById('error').hidden = false; });</script>
 </body>

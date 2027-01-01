@@ -12,7 +12,7 @@ const offlineReady = page => expect(page.locator('html')).toHaveAttribute('data-
 test('fixed categories, centered menu, offline counting and undo', async ({ page, context }) => {
   const failures = []; page.on('pageerror', err => failures.push(err.message));
   await page.goto('./');
-  await expect(page.locator('.category-name')).toHaveText(['🍦Ice Cream', '☕Coffee', '🥤Soda']);
+  await expect(page.locator('.category-name')).toHaveText(['🍦Ice Cream', '☕Coffee', '🥤Soda', '🍵Tea', '🍫Hot Cocoa']);
   await expect(page.locator('#pending-dot')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Your counts' })).toHaveCount(0);
   await expect(page.locator('#history summary')).toHaveText('Counting History');
@@ -44,12 +44,15 @@ test('fixed categories, centered menu, offline counting and undo', async ({ page
   await expect(page.locator('#navigation-panel')).toBeHidden();
   await expect(page.locator('#navigation-toggle')).toBeFocused();
   await context.setOffline(true);
+  for (const name of ['Tea', 'Hot Cocoa']) await page.getByRole('button', { name: `Count ${name}`, exact: true }).click();
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click({ clickCount: 3 });
   await expect(coffeeTotal(page)).toHaveText('4');
   await expect(page.locator('#pending-dot')).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.reload();
   await expect(coffeeTotal(page)).toHaveText('4');
+  await expect(page.locator('#card-count-tea .total')).toHaveText('1');
+  await expect(page.locator('#card-count-hot-cocoa .total')).toHaveText('1');
   await page.locator('#history summary').click();
   await page.locator('#entries button').first().click();
   await expect(coffeeTotal(page)).toHaveText('3');
@@ -251,5 +254,64 @@ test('two devices queue independent events and converge without lost counts', as
     await expect(coffeeTotal(second)).toHaveText('5', { timeout: 30000 });
     await synced(page);
     await synced(second);
+  } finally { await secondContext.close(); }
+});
+
+
+test('category visibility persists offline and syncs without losing counts or children', async ({ browser, page, context }) => {
+  await page.goto('./');
+  await synced(page); await offlineReady(page);
+  await page.getByRole('button', { name: 'Coffee subcategories', exact: true }).click();
+  const children = page.locator('#children-count-coffee');
+  await children.getByRole('button', { name: 'Add subcategory', exact: true }).click();
+  await children.getByRole('textbox').fill('Latte');
+  await children.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Count Latte', exact: true }).click();
+  await synced(page);
+  const secondContext = await browser.newContext({ storageState: await context.storageState({ indexedDB: true }) });
+  const second = await secondContext.newPage();
+  try {
+    await second.goto('./'); await synced(second);
+    await context.setOffline(true);
+    const openEditor = async () => {
+      await page.locator('#navigation-toggle').click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    };
+    await openEditor();
+    await page.getByRole('button', { name: 'Remove Coffee', exact: true }).click();
+    await expect(page.locator('#card-count-coffee')).toBeHidden();
+    await expect(page.locator('#option-count-coffee')).toHaveClass(/is-removed/);
+    await expect(page.getByRole('button', { name: 'Add Coffee', exact: true })).toBeEnabled();
+    await page.screenshot({ path: 'test-results/category-editor-mobile.png', fullPage: true });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.locator('#navigation-toggle')).toBeFocused();
+    await page.reload();
+    await expect(page.locator('#card-count-tea')).toBeVisible();
+    await expect(page.locator('#card-count-coffee')).toBeHidden();
+    await context.setOffline(false); await synced(page);
+    await expect(second.locator('#card-count-coffee')).toBeHidden();
+    await openEditor();
+    await page.getByRole('button', { name: 'Add Coffee', exact: true }).click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(coffeeTotal(page)).toHaveText('1');
+    await page.getByRole('button', { name: 'Coffee subcategories', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Count Latte', exact: true })).toBeVisible();
+    await expect(page.locator('#children-count-coffee .subcategory-total')).toHaveText('1');
+    await synced(page);
+    await expect(second.locator('#card-count-coffee')).toBeVisible();
+    await openEditor();
+    for (const name of ['Ice Cream', 'Coffee', 'Soda', 'Tea', 'Hot Cocoa']) {
+      await page.getByRole('button', { name: `Remove ${name}`, exact: true }).click();
+    }
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.locator('#cards .card:visible')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Choose categories', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Tea', exact: true }).click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.locator('#card-count-tea')).toBeVisible();
+    await expect(page.locator('#empty-categories')).toBeHidden();
+    await expect(page.locator('#error')).toBeHidden();
   } finally { await secondContext.close(); }
 });

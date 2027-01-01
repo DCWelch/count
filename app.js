@@ -9,8 +9,11 @@ const button = (text, action, className) => { const b = el('button', text, class
 let db, auth, user, categories = [], entries = [], unsubscribers = [], ready = false, pending = 0, fromCache = true, lastUndo = null, toastTimer;
 let snapshots = { categories: null, entries: null };
 let session = 0, preparing = false, unsettledWrites = 0;
-function error(err) { $('error').textContent = err.message || String(err); $('error').hidden = false; }
-function clearError() { $('error').hidden = true; }
+function error(err) {
+  $('error').textContent = err.message || String(err); $('error').hidden = false;
+  if ($('category-editor').open) { $('category-editor-error').textContent = $('error').textContent; $('category-editor-error').hidden = false; }
+}
+function clearError() { $('error').hidden = true; $('category-editor-error').hidden = true; }
 function watchWrite(promise, label = 'Change', onFailure) {
   const owner = session;
   unsettledWrites++;
@@ -47,6 +50,7 @@ function render() {
   const sums = totals(entries);
   for (const category of FIXED_CATEGORIES) {
     const card = $(`card-${category.id}`) || createCard(category);
+    card.hidden = !!categories.find(item => item.id === category.id)?.archived;
     card.querySelector('.total').textContent = String(fixedCategoryTotal(category, categories, sums));
     const children = ordered(categories, category.id);
     const list = card.querySelector('.subcategory-list');
@@ -133,6 +137,8 @@ function render() {
     }
     card.querySelectorAll('.count-button, .add-subcategory, .subcategory-form button').forEach(control => { control.disabled = !ready; });
   }
+  $('empty-categories').hidden = !ready || FIXED_CATEGORIES.some(category => !categories.find(item => item.id === category.id)?.archived);
+  renderCategoryOptions();
   $('entries').replaceChildren();
   const recent = entries.filter(e => !e.voided).sort((a, b) => b.occurredAt.toMillis() - a.occurredAt.toMillis() || b.id.localeCompare(a.id)).slice(0, 30);
   for (const entry of recent) {
@@ -143,6 +149,56 @@ function render() {
   }
   if (!recent.length) $('entries').append(el('li', ready ? 'No entries yet.' : 'Loading saved entries…'));
 }
+// Root visibility uses the existing archive field. Entries and children are untouched.
+function renderCategoryOptions() {
+  for (const category of FIXED_CATEGORIES) {
+    let row = $(`option-${category.id}`);
+    if (!row) {
+      row = el('div', undefined, 'category-option'); row.id = `option-${category.id}`;
+      const title = el('span', undefined, 'category-option-name');
+      const emoji = el('span', category.emoji, 'category-emoji'); emoji.setAttribute('aria-hidden', 'true');
+      title.append(emoji, document.createTextNode(category.name));
+      const toggle = button('', () => {
+        const current = categories.find(item => item.id === category.id);
+        if (!ready || !current) return;
+        clearError();
+        watchWrite(catRef(category.id).update({ archived: !current.archived }), 'Category visibility');
+      }, 'count-button');
+      const icon = el('span', undefined, 'plus-icon'); icon.setAttribute('aria-hidden', 'true'); toggle.append(icon);
+      row.append(title, toggle); $('category-options').append(row);
+    }
+    const removed = !!categories.find(item => item.id === category.id)?.archived;
+    row.classList.toggle('is-removed', removed);
+    const toggle = row.querySelector('button');
+    toggle.disabled = !ready;
+    toggle.setAttribute('aria-label', `${removed ? 'Add' : 'Remove'} ${category.name}`);
+  }
+}
+function openCategoryEditor() {
+  if (!user || $('category-editor').open) return;
+  setNavigationMenu(false);
+  $('category-editor-error').hidden = true;
+  renderCategoryOptions();
+  $('category-editor').showModal();
+  document.body.classList.add('editing-categories');
+}
+$('edit-categories').onclick = openCategoryEditor;
+$('empty-categories').onclick = openCategoryEditor;
+$('close-category-editor').onclick = () => $('category-editor').close();
+$('category-editor').addEventListener('close', () => {
+  document.body.classList.remove('editing-categories');
+  if (user) $('navigation-toggle').focus();
+});
+let backdropPress = false;
+const outsideEditor = event => {
+  const bounds = $('category-editor').getBoundingClientRect();
+  return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
+};
+$('category-editor').addEventListener('pointerdown', event => { backdropPress = event.target === $('category-editor') && outsideEditor(event); });
+$('category-editor').addEventListener('click', event => {
+  if (backdropPress && event.target === $('category-editor') && outsideEditor(event)) $('category-editor').close();
+  backdropPress = false;
+});
 function archiveSubcategory(id) {
   if (!ready) return;
   const child = categories.find(item => item.id === id && !item.archived);
@@ -253,6 +309,8 @@ async function boot() {
     auth.onAuthStateChanged(current => {
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
       snapshots = { categories: null, entries: null }; user = current; preparing = false; setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
+      if ($('category-editor').open) $('category-editor').close();
+      $('category-options').replaceChildren();
       $('cards').replaceChildren(); document.querySelectorAll('.count-feedback').forEach(node => node.remove());
       clearError(); render();
       if (!user) return;
@@ -306,6 +364,6 @@ window.addEventListener('online', updateStatus); window.addEventListener('offlin
 boot();
 startAppUpdates({
   canReload: () => !unsettledWrites && !preparing && (!user || (ready && !pending && !fromCache))
-    && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
+    && !$('category-editor').open && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
     && ![...document.querySelectorAll('.subcategory-edit, .subcategory-form')].some(form => !form.hidden)
 });
