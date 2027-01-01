@@ -27,11 +27,11 @@ export function eventFields(categoryId, subcategoryId, quantity, date) {
   return { categoryId, subcategoryId, quantity, localDate: localDate(date), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, utcOffsetMinutes: -date.getTimezoneOffset(), voided: false };
 }
 export const FIXED_CATEGORIES = Object.freeze([
-  { id: 'count-ice-cream', name: 'Ice Cream', emoji: '🍦' },
-  { id: 'count-coffee', name: 'Coffee', emoji: '☕' },
-  { id: 'count-soda', name: 'Soda', emoji: '🥤' },
-  { id: 'count-tea', name: 'Tea', emoji: '🍵' },
-  { id: 'count-hot-cocoa', name: 'Hot Cocoa', emoji: '🍫' }
+  { id: 'count-ice-cream', name: 'Ice Cream' },
+  { id: 'count-coffee', name: 'Coffee' },
+  { id: 'count-soda', name: 'Soda' },
+  { id: 'count-tea', name: 'Tea' },
+  { id: 'count-hot-cocoa', name: 'Hot Cocoa' }
 ]);
 // Include matching legacy roots without rewriting events or counting children twice.
 export function fixedCategoryTotal(category, categories, sums) {

@@ -12,7 +12,7 @@ const offlineReady = page => expect(page.locator('html')).toHaveAttribute('data-
 test('fixed categories, centered menu, offline counting and undo', async ({ page, context }) => {
   const failures = []; page.on('pageerror', err => failures.push(err.message));
   await page.goto('./');
-  await expect(page.locator('.category-name')).toHaveText(['🍦Ice Cream', '☕Coffee', '🥤Soda', '🍵Tea', '🍫Hot Cocoa']);
+  await expect(page.locator('.category-name')).toHaveText(['Ice Cream', 'Coffee', 'Soda', 'Tea', 'Hot Cocoa']);
   await expect(page.locator('#pending-dot')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Your counts' })).toHaveCount(0);
   await expect(page.locator('#history summary')).toHaveText('Counting History');

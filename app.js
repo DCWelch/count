@@ -170,9 +170,7 @@ function renderCategoryOptions() {
     let row = $(`option-${category.id}`);
     if (!row) {
       row = el('div', undefined, 'category-option'); row.id = `option-${category.id}`;
-      const title = el('span', undefined, 'category-option-name');
-      const emoji = el('span', category.emoji, 'category-emoji'); emoji.setAttribute('aria-hidden', 'true');
-      title.append(emoji, document.createTextNode(category.name));
+      const title = el('span', category.name, 'category-option-name');
       const toggle = button('', () => {
         const current = categories.find(item => item.id === category.id);
         if (!ready || !current) return;
@@ -245,9 +243,7 @@ function createCard(category) {
   }, 'category-toggle');
   toggle.setAttribute('aria-label', `${category.name} subcategories`);
   toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', panel.id);
-  const title = el('span', undefined, 'category-name');
-  const emoji = el('span', category.emoji, 'category-emoji'); emoji.setAttribute('aria-hidden', 'true');
-  title.append(emoji, document.createTextNode(category.name));
+  const title = el('span', category.name, 'category-name');
   toggle.append(title, el('span', '0', 'total'));
   main.append(toggle, countButton(category.name, category.id));
   card.onclick = event => {
