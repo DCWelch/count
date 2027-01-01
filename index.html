@@ -58,6 +58,22 @@
     <div id="category-options"></div>
     <button id="close-category-editor" type="button" class="primary" autofocus>Done</button>
   </dialog>
+  <dialog id="entry-dialog" aria-labelledby="entry-title">
+    <h2 id="entry-title">Count entry</h2>
+    <p id="entry-error" role="alert" hidden></p>
+    <div id="entry-details"></div>
+    <button id="entry-edit" type="button">Edit</button>
+    <form id="entry-form" hidden>
+      <label>Category<select id="entry-category" required></select></label>
+      <label>Subcategory<select id="entry-subcategory"></select></label>
+      <label>Quantity<input id="entry-quantity" type="number" min="1" max="9999" step="1" required></label>
+      <label>Date and time<input id="entry-date" type="datetime-local" required></label>
+      <p id="entry-zone" class="fine"></p>
+      <div class="entry-actions"><button type="submit" class="primary">Save</button><button id="entry-cancel" type="button">Cancel</button></div>
+      <button id="entry-delete" type="button">Delete</button>
+    </form>
+    <button id="entry-close" type="button" autofocus>Close</button>
+  </dialog>
   <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
   <script>window.addEventListener('load', () => { if (!window.countBooted) document.getElementById('error').textContent = 'Count could not start. Reconnect and reload this page.', document.getElementById('error').hidden = false; });</script>
 </body>

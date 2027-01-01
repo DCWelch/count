@@ -22,23 +22,34 @@ service cloud.firestore {
     }
     match /users/{uid}/entries/{id} {
       allow read: if owner(uid);
-      allow create: if owner(uid)
-        && request.resource.data.keys().hasAll(['categoryId','subcategoryId','quantity','occurredAt','createdAt','localDate','timeZone','utcOffsetMinutes','voided'])
-        && request.resource.data.keys().hasOnly(['categoryId','subcategoryId','quantity','occurredAt','createdAt','localDate','timeZone','utcOffsetMinutes','voided'])
-        && request.resource.data.categoryId is string
-        && category(uid, request.resource.data.categoryId).parentId == null
-        // Archived categories are accepted to preserve valid counts queued on another offline device.
-        && (request.resource.data.subcategoryId == null || (request.resource.data.subcategoryId is string
-          && category(uid, request.resource.data.subcategoryId).parentId == request.resource.data.categoryId))
-        && request.resource.data.quantity is int && request.resource.data.quantity >= 1 && request.resource.data.quantity <= 9999
-        && request.resource.data.occurredAt is timestamp && request.resource.data.occurredAt <= request.time + duration.value(5, 'm')
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.localDate is string && request.resource.data.localDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.timeZone is string && request.resource.data.timeZone.size() > 0 && request.resource.data.timeZone.size() <= 100
-        && request.resource.data.utcOffsetMinutes is int && request.resource.data.utcOffsetMinutes >= -840 && request.resource.data.utcOffsetMinutes <= 840
-        && request.resource.data.voided == false;
-      allow update: if owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voided'])
-        && request.resource.data.voided == true;
+      function valid(d) {
+        return d.keys().hasAll(['categoryId','subcategoryId','quantity','occurredAt','createdAt','localDate','timeZone','utcOffsetMinutes','voided'])
+          && d.keys().hasOnly(['categoryId','subcategoryId','quantity','occurredAt','createdAt','localDate','timeZone','utcOffsetMinutes','voided','revision','updatedAt'])
+          && d.categoryId is string && category(uid, d.categoryId).parentId == null
+          && (d.subcategoryId == null || (d.subcategoryId is string
+            && category(uid, d.subcategoryId).parentId == d.categoryId))
+          && d.quantity is int && d.quantity >= 1 && d.quantity <= 9999
+          && d.occurredAt is timestamp && d.occurredAt <= request.time + duration.value(5, 'm')
+          && d.createdAt is timestamp
+          && d.localDate is string && d.localDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.timeZone is string && d.timeZone.size() > 0 && d.timeZone.size() <= 100
+          && d.utcOffsetMinutes is int && d.utcOffsetMinutes >= -840 && d.utcOffsetMinutes <= 840
+          && d.voided is bool;
+      }
+      allow create: if owner(uid) && valid(request.resource.data)
+        && !request.resource.data.keys().hasAny(['revision','updatedAt'])
+        && request.resource.data.createdAt == request.time && request.resource.data.voided == false;
+      // Deletion is an idempotent tombstone. An edit can never restore a deleted entry.
+      allow update: if owner(uid) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voided'])
+          && request.resource.data.voided == true)
+        || (resource.data.voided == false && request.resource.data.voided == false
+          && valid(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'categoryId','subcategoryId','quantity','occurredAt','localDate','timeZone','utcOffsetMinutes','revision','updatedAt'])
+          && request.resource.data.revision is int
+          && request.resource.data.revision == resource.data.get('revision', 0) + 1
+          && request.resource.data.updatedAt == request.time));
       allow delete: if false;
     }
   }

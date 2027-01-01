@@ -1,6 +1,6 @@
-const CACHE = 'count-shell-v16';
+const CACHE = 'count-shell-v17';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './feedback.mjs', './sounds/count-pop.wav', './model.mjs', './config.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './fonts/google-fonts.css', './fonts/lobster-two-regular.ttf', './fonts/lobster-two-bold.ttf', './assets/icecream.png', './assets/coffee.png', './assets/soda.png', './assets/tea.png', './assets/hotcocoa.png', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js'];
-ASSETS.push('./updates.mjs');
+ASSETS.push('./updates.mjs', './entry-editor.mjs');
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   // Bypass the HTTP cache as well: a new cache name must contain fresh files.

@@ -18,13 +18,25 @@ test('only the owner can read or write', async () => {
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'users/alice/categories/coffee')));
   await assertFails(setDoc(doc(bob, 'users/alice/entries/foreign'), entry()));
 });
-test('events are valid, immutable except for idempotent undo, and undeletable', async () => {
+test('events require versioned edits and deletion is permanent and idempotent', async () => {
   const ref = doc(alice, 'users/alice/entries/valid');
   await assertSucceeds(setDoc(ref, entry({ subcategoryId: 'matcha' })));
   await assertFails(updateDoc(ref, { quantity: 50 }));
+  const edit = change => ({ ...change, revision: 1, updatedAt: serverTimestamp() });
+  await assertFails(updateDoc(ref, edit({ quantity: 0 })));
+  await assertFails(updateDoc(ref, edit({ subcategoryId: 'missing' })));
+  await assertFails(updateDoc(ref, edit({ createdAt: Timestamp.fromMillis(1) })));
+  await assertFails(updateDoc(ref, edit({ occurredAt: Timestamp.fromMillis(Date.now() + 3600000) })));
+  await assertFails(updateDoc(doc(bob, 'users/alice/entries/valid'), edit({ quantity: 2 })));
+  await assertSucceeds(updateDoc(ref, edit({ quantity: 2, occurredAt: Timestamp.fromMillis(1609459200000), localDate: '2021-01-01' })));
+  // A second device editing revision zero must not overwrite the first edit.
+  await assertFails(updateDoc(ref, edit({ quantity: 3 })));
+  await assertSucceeds(updateDoc(ref, { quantity: 3, revision: 2, updatedAt: serverTimestamp() }));
   await assertSucceeds(updateDoc(ref, { voided: true }));
   await assertSucceeds(updateDoc(ref, { voided: true }));
   await assertFails(updateDoc(ref, { voided: false }));
+  await assertFails(updateDoc(ref, { quantity: 4, revision: 3, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { voided: false, quantity: 4, revision: 3, updatedAt: serverTimestamp() }));
   await assertFails(deleteDoc(ref));
 });
 test('reject invalid quantities, references, extra fields, timestamps and nesting', async () => {

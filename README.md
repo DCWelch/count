@@ -43,7 +43,7 @@ Nothing has been deployed automatically by this implementation.
 - The navigation menu also has **Check for updates**. New releases are checked at startup, on foreground/reconnection, and periodically while visible. A downloaded update reloads automatically only when there are no open editors, pending writes, visible error/undo messages, or recent interactions. The update button lets you request the same safe reload manually.
 - History timestamps show only date and time in the entry's recorded zone. The timezone and pending-state suffixes are omitted from the history display; full event metadata remains stored in Firestore.
 - Each count plays a short pop and shows a green, fluttering **+1** for 500ms. Reduced-motion preferences replace the movement with a fade. The local `sounds/count-pop.wav` sound effect was generated with Sound and is cached for offline use. Playback follows browser/device audio restrictions; unavailable sound never blocks counting. Its original continuation file is retained locally and excluded from Git.
-- Use **Undo** in the confirmation or expand **Counting history** to undo any of the 30 most recent active entries. Undo is permanent for that event; add another count to correct an accidental undo. Undoing a subcategory event adjusts both its total and its parent's total.
+- Use **Undo** in the brief confirmation after counting. In **Counting History**, select one of the 30 most recent active entries to view details, then **Edit** to change it or use the red **Delete** button. Deletion is permanent for that entry and adjusts both subcategory and parent totals.
 - Fixed category documents use stable IDs (`count-ice-cream`, `count-coffee`, `count-soda`, `count-tea`, `count-hot-cocoa`). They are created once in an online transaction, which safely handles two devices setting up the same account at the same time. **Open this update online once before using it offline.** Existing Firestore rules support this; no rule redeployment is needed for this UI update.
 - Existing categories and events are never deleted or rewritten. Older root categories with matching names (ignoring case and surrounding spaces) contribute to the matching fixed card, including their subcategory counts. Other historical categories remain in the recent-entry list, subject to its 30-entry limit, and in Firestore. New entries go directly to the fixed categories.
 - iOS: open in Safari → Share → **Add to Home Screen**. Android: Chrome's menu → **Install app** / **Add to Home screen** (wording varies). There is no custom installation prompt.
@@ -70,11 +70,13 @@ users/{uid}/entries/{eventId}
   timeZone: IANA zone name
   utcOffsetMinutes: signed offset east of UTC at occurrence
   voided: boolean
+  revision: integer (added on first edit; absent means 0)
+  updatedAt: server timestamp (added on first edit)
 ```
 
 Every intentional count gets a random UUID. Firestore retries the same document write, so reconnection does not create extra events. Different devices append independent events instead of competing to update a total. Totals are derived from non-voided events. Retrospective quantity can represent several occurrences at the supplied timestamp.
 
-Undo only changes `voided` to `true`. Repeated or concurrent undo is idempotent. Rules prohibit event payload edits, unvoiding, deletion, category reparenting, and category deletion. Categories can be renamed/archived without touching event history. Rules enforce ownership, field shapes, valid parent references, positive quantities, and creation timestamps. Offline entries for a category archived on another device are intentionally accepted. Device clocks should be accurate: server rules reject occurrence timestamps more than five minutes ahead of server time. Local-date/zone consistency is constructed by the client; security rules do not perform IANA time-zone calculations.
+Undo only changes `voided` to `true`. Repeated or concurrent undo is idempotent. Rules allow validated, versioned event edits but prohibit unvoiding, hard deletion, edits to deleted events, category reparenting, and category deletion. Categories can be renamed/archived without touching event history. Rules enforce ownership, field shapes, valid parent references, positive quantities, and creation timestamps. Offline entries for a category archived on another device are intentionally accepted. Device clocks should be accurate: server rules reject occurrence timestamps more than five minutes ahead of server time. Local-date/zone consistency is constructed by the client; security rules do not perform IANA time-zone calculations.
 
 Renaming/archiving the same category concurrently uses Firestore's last-write-wins behavior. Legacy ordering uses sibling ranks with ID-based tie-breaking for a stable display. This affects presentation, never counts. New counts have no transaction or shared increment; only one-time fixed-category setup uses a transaction. The UI exposes rename/archive for subcategories; the main categories stay fixed.
 
@@ -123,3 +125,12 @@ The worker downloads the complete new shell using fresh HTTP requests, then acti
 Browser tests in `tests/updates.spec.js` simulate a legacy v7 upgrade, activation while counts are pending and a draft is open, and an incomplete release download. Test-only deployment controls in `tests/server.mjs` are enabled exclusively with `COUNT_EMULATORS=1`; they are not part of the deployed static app.
 
 Pinned Firebase files came from `https://www.gstatic.com/firebasejs/12.7.0/` (`firebase-app-compat.js`, `firebase-auth-compat.js`, `firebase-firestore-compat.js`). Keep them on the same version when upgrading, retain their license notices, and rerun offline tests. `vendor/LICENSE.firebase` contains the upstream Apache 2.0 license.
+
+
+### Editing Counting History
+
+Click an entry to see its details, then **Edit** to change its category, subcategory, quantity, date, or time. **Save** queues the change immediately, including offline. **Cancel**, Close, Escape, or clicking the backdrop discards unsaved form changes. The red **Delete** button appears only in edit mode and marks the entry voided; its stored record remains. The brief undo toast after adding a count is unchanged.
+
+**Before deploying this release, publish the updated `firestore.rules` to your default Firestore database.** Existing rules allow undo but will reject entry edits. No data migration is needed. Entry IDs and creation timestamps stay unchanged; edits add an incrementing `revision` and server `updatedAt`. Security rules reject stale revisions and edits to deleted entries, including delayed offline writes. If a queued edit is rejected, the app shows an error and Firestore restores the server version; reopen the entry and reapply the edit after syncing.
+
+The date/time editor uses the device's current time zone (shown under the input). Changing the time records that zone, local date, and offset. Changing only quantity or category preserves the original occurrence timestamp, time zone, local date, and offset exactly. Archived categories and subcategories remain selectable for historical corrections.

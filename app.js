@@ -1,5 +1,6 @@
 import { totals, ordered, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from './model.mjs';
 import { countFeedback } from './feedback.mjs';
+import { setupEntryEditor } from './entry-editor.mjs';
 import { startAppUpdates } from './updates.mjs';
 
 window.countBooted = true;
@@ -11,6 +12,7 @@ let snapshots = { categories: null, entries: null };
 let session = 0, preparing = false, unsettledWrites = 0;
 function error(err) {
   $('error').textContent = err.message || String(err); $('error').hidden = false;
+  if ($('entry-dialog').open) { $('entry-error').textContent = $('error').textContent; $('entry-error').hidden = false; }
   if ($('category-editor').open) { $('category-editor-error').textContent = $('error').textContent; $('category-editor-error').hidden = false; }
 }
 function clearError() { $('error').hidden = true; $('category-editor-error').hidden = true; }
@@ -139,16 +141,29 @@ function render() {
   }
   $('empty-categories').hidden = !ready || FIXED_CATEGORIES.some(category => !categories.find(item => item.id === category.id)?.archived);
   renderCategoryOptions();
+  entryEditor.refresh();
   $('entries').replaceChildren();
   const recent = entries.filter(e => !e.voided).sort((a, b) => b.occurredAt.toMillis() - a.occurredAt.toMillis() || b.id.localeCompare(a.id)).slice(0, 30);
   for (const entry of recent) {
     const row = el('li');
-    const label = el('div', `${nameOf(entry.categoryId)}${entry.subcategoryId ? ` / ${nameOf(entry.subcategoryId)}` : ''} · +${entry.quantity}`);
+    const open = button('', () => entryEditor.open(entry.id), 'history-entry');
+    open.dataset.entryId = entry.id;
+    const label = el('span', `${nameOf(entry.categoryId)}${entry.subcategoryId ? ` / ${nameOf(entry.subcategoryId)}` : ''} · +${entry.quantity}`);
     label.append(el('small', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: entry.timeZone }).format(entry.occurredAt.toDate())));
-    row.append(label, button('Undo', () => undoEntry(entry.id))); $('entries').append(row);
+    open.append(label); row.append(open); $('entries').append(row);
   }
   if (!recent.length) $('entries').append(el('li', ready ? 'No entries yet.' : 'Loading saved entries…'));
 }
+const entryEditor = setupEntryEditor({
+  getEntries: () => entries, getCategories: () => categories, isReady: () => ready, nameOf,
+  updateEntry(id, patch, revision) {
+    clearError();
+    if (patch.occurredAt) patch.occurredAt = firebase.firestore.Timestamp.fromDate(patch.occurredAt);
+    if (revision !== undefined) Object.assign(patch, { revision: revision + 1, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    watchWrite(entryRef(id).update(patch), patch.voided ? 'Delete entry' : 'Edit entry');
+    if (lastUndo === id) { lastUndo = null; $('toast').hidden = true; }
+  }
+});
 // Root visibility uses the existing archive field. Entries and children are untouched.
 function renderCategoryOptions() {
   for (const category of FIXED_CATEGORIES) {
@@ -309,6 +324,7 @@ async function boot() {
     auth.onAuthStateChanged(current => {
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
       snapshots = { categories: null, entries: null }; user = current; preparing = false; setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
+      entryEditor.reset();
       if ($('category-editor').open) $('category-editor').close();
       $('category-options').replaceChildren();
       $('cards').replaceChildren(); document.querySelectorAll('.count-feedback').forEach(node => node.remove());
@@ -364,6 +380,6 @@ window.addEventListener('online', updateStatus); window.addEventListener('offlin
 boot();
 startAppUpdates({
   canReload: () => !unsettledWrites && !preparing && (!user || (ready && !pending && !fromCache))
-    && !$('category-editor').open && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
+    && !entryEditor.isOpen() && !$('category-editor').open && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
     && ![...document.querySelectorAll('.subcategory-edit, .subcategory-form')].some(form => !form.hidden)
 });

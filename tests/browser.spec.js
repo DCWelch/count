@@ -17,7 +17,7 @@ test('fixed categories, centered menu, offline counting and undo', async ({ page
   await expect(page.getByRole('heading', { name: 'Your counts' })).toHaveCount(0);
   await expect(page.locator('#history summary')).toHaveText('Counting History');
   await expect(page.getByRole('button', { name: 'Count Coffee', exact: true })).toBeEnabled();
-  await expect(page.locator('select')).toHaveCount(0);
+  await expect(page.locator('select:visible')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Past entry|Manage categories/ })).toHaveCount(0);
   await expect(page.getByText('MAKE IT COUNT')).toHaveCount(0);
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click();
@@ -55,6 +55,8 @@ test('fixed categories, centered menu, offline counting and undo', async ({ page
   await expect(page.locator('#card-count-hot-cocoa .total')).toHaveText('1');
   await page.locator('#history summary').click();
   await page.locator('#entries button').first().click();
+  await page.locator('#entry-edit').click();
+  await page.locator('#entry-delete').click();
   await expect(coffeeTotal(page)).toHaveText('3');
   await context.setOffline(false);
   await synced(page);
@@ -312,6 +314,68 @@ test('category visibility persists offline and syncs without losing counts or ch
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.locator('#card-count-tea')).toBeVisible();
     await expect(page.locator('#empty-categories')).toBeHidden();
+    await expect(page.locator('#error')).toBeHidden();
+  } finally { await secondContext.close(); }
+});
+
+
+test('history details edit offline, preserve drafts, move totals, and delete safely', async ({ browser, page, context }) => {
+  await page.goto('./'); await synced(page); await offlineReady(page);
+  await page.getByRole('button', { name: 'Tea subcategories', exact: true }).click();
+  await page.locator('#children-count-tea .add-subcategory').click();
+  await page.getByRole('textbox', { name: 'New Tea subcategory' }).fill('Green');
+  await page.locator('#children-count-tea .subcategory-form').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Count Coffee', exact: true }).click(); await synced(page);
+  const secondContext = await browser.newContext({ storageState: await context.storageState({ indexedDB: true }) });
+  const second = await secondContext.newPage();
+  try {
+    await second.goto('./'); await synced(second);
+    await page.locator('#history summary').click();
+    await expect(page.locator('#entries').getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+    await page.locator('.history-entry').first().click();
+    await expect(page.locator('#entry-details')).toContainText('Coffee');
+    await expect(page.locator('#entry-delete')).toBeHidden();
+    await page.locator('#entry-edit').click();
+    await page.locator('#entry-quantity').fill('2');
+    await page.locator('#entry-cancel').click();
+    await expect(coffeeTotal(page)).toHaveText('1');
+    await page.locator('#entry-edit').click();
+    await context.setOffline(true);
+    await page.locator('#entry-category').selectOption('count-tea');
+    await page.locator('#entry-subcategory').selectOption({ label: 'Green' });
+    await page.locator('#entry-quantity').fill('3');
+    await page.locator('#entry-date').fill('2025-01-02T12:30');
+    await page.screenshot({ path: 'test-results/entry-editor-mobile.png', fullPage: true });
+    await page.locator('#entry-form').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(coffeeTotal(page)).toHaveText('0');
+    await expect(page.locator('#card-count-tea .total')).toHaveText('3');
+    await page.reload();
+    await expect(page.locator('#card-count-tea .total')).toHaveText('3');
+    await context.setOffline(false); await synced(page);
+    await expect(second.locator('#card-count-tea .total')).toHaveText('3');
+    await page.locator('#history summary').click();
+    await page.locator('.history-entry').first().click();
+    await expect(page.locator('#entry-details')).toContainText('Green');
+    await expect(page.locator('#entry-details')).toContainText('2025');
+    await page.locator('#entry-edit').click();
+    await page.locator('#entry-quantity').fill('4');
+    await second.locator('#history summary').click();
+    await second.locator('.history-entry').first().click();
+    await second.locator('#entry-edit').click();
+    await second.locator('#entry-quantity').fill('5');
+    await second.locator('#entry-form').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('#entry-error')).toContainText('changed on another device');
+    await expect(page.locator('#entry-quantity')).toHaveValue('4');
+    await page.locator('#entry-form').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('#entry-dialog')).toBeVisible();
+    await page.locator('#entry-cancel').click();
+    await expect(page.locator('#entry-details')).toContainText('+5');
+    await page.locator('#entry-edit').click();
+    await page.locator('#entry-delete').click();
+    await expect(page.locator('#card-count-tea .total')).toHaveText('0');
+    await synced(page);
+    await expect(second.locator('#card-count-tea .total')).toHaveText('0');
+    await expect(page.locator('.history-entry')).toHaveCount(0);
     await expect(page.locator('#error')).toBeHidden();
   } finally { await secondContext.close(); }
 });
