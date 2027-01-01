@@ -15,6 +15,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
   }
   function view() {
     editing = false; baseline = null;
+    $('entry-summary').hidden = false;
     $('entry-form').hidden = true; $('entry-edit').hidden = false; $('entry-details').hidden = false;
     $('entry-error').hidden = true;
     refresh();
@@ -50,6 +51,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
     $('entry-quantity').value = entry.quantity;
     $('entry-date').value = originalDate;
     $('entry-zone').textContent = `Date and time are shown in your device's time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`;
+    $('entry-summary').hidden = true;
     $('entry-details').hidden = true; $('entry-edit').hidden = true; $('entry-form').hidden = false;
     refresh(); $('entry-category').focus();
   };

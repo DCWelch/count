@@ -76,6 +76,8 @@ test('a failed release download keeps the previous offline shell usable', async 
   await page.locator('#navigation-toggle').click();
   await page.getByRole('button', { name: 'Check for updates' }).click();
   await expect(page.locator('#update-status')).toContainText('Could not download the update');
+  await expect(page.locator('#update-status')).toBeHidden({ timeout: 7000 });
+  await expect(page.locator('#app-update svg')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-offline-ready', 'true');
   await context.setOffline(true); await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-test-release', 'working');

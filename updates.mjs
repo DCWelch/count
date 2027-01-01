@@ -7,8 +7,13 @@ export function startAppUpdates({ canReload }) {
   const state = document.documentElement.dataset;
   let registration, updateAvailable = false, reloading = false;
   let hadController = !!navigator.serviceWorker?.controller;
-  let lastInteraction = Date.now(), lastCheck = 0, checkPromise, reloadTimer;
-  const report = text => { note.textContent = text; note.hidden = !text; };
+  let lastInteraction = Date.now(), lastCheck = 0, checkPromise, reloadTimer, reportTimer;
+  const report = text => {
+    if (note.textContent === text && !note.hidden) return;
+    clearTimeout(reportTimer);
+    note.textContent = text; note.hidden = !text;
+    if (text) reportTimer = setTimeout(() => { note.hidden = true; note.textContent = ''; }, 5000);
+  };
   const failed = () => {
     if (registration?.active) {
       report('Could not download the update. Your current version is still available offline.');
@@ -29,7 +34,8 @@ export function startAppUpdates({ canReload }) {
     if (!hadController) { hadController = true; state.offlineReady = 'true'; return; }
     updateAvailable = true;
     state.updateReady = 'true';
-    button.textContent = 'Update app';
+    button.setAttribute('aria-label', 'Update app');
+    button.title = 'Update app';
     report('Update ready. It will load after editing and syncing finish.');
     reloadTimer ||= setInterval(reloadWhenSafe, 500);
     reloadWhenSafe();

@@ -17,15 +17,21 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #6959ff; outlin
 #navigation-control { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(280px, calc(100vw - 36px)); padding-top: env(safe-area-inset-top); z-index: 4; filter: drop-shadow(0 8px 12px #29273314); }
 #navigation-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 180ms ease, visibility 180ms; background: var(--brand); color: white; border-radius: 0 0 16px 16px; }
 #navigation-control.is-open #navigation-panel { grid-template-rows: 1fr; visibility: visible; }
-#navigation-menu { min-height: 0; overflow: hidden; padding: 0 14px; }
+#navigation-menu { min-height: 0; overflow: hidden; padding: 0 14px; max-height: calc(100dvh - 44px - env(safe-area-inset-top)); }
+#navigation-control.is-open #navigation-menu { overflow-y: auto; }
 #navigation-menu::before { content: ''; display: block; height: 10px; }
 #navigation-toggle { position: relative; display: grid; place-items: center; width: 88px; height: 44px; margin: 0 auto; padding: 0 0 12px; border: 0; border-radius: 0; color: white; background: transparent; }
 /* Overlap the panel by one pixel; curve the trapezoid's two bottom corners. */
 #navigation-toggle::before { content: ''; position: absolute; inset: -1px 0 12px; background: var(--brand); clip-path: path('M 0 0 H 88 L 75 28 Q 73 33 67 33 H 21 Q 15 33 13 28 Z'); }
 .dropdown-arrow { position: relative; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform 180ms ease; }
 #navigation-control.is-open .dropdown-arrow { transform: translateY(2px) rotate(225deg); }
-.navigation-option { display: block; width: 100%; border: 0; text-align: center; color: white; font-size: 16px; }
-#account { font-size: 13px; color: white; margin: 10px 0 16px; padding-top: 12px; border-top: 1px solid #ffffff40; text-align: center; overflow-wrap: anywhere; }
+.navigation-option { display: block; width: 100%; border: 0; text-align: center; color: white; font-size: 32px; }
+#navigation-footer { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin: 10px 0 8px; padding-top: 8px; border-top: 1px solid #ffffff40; }
+#account { grid-column: 2; font-size: 13px; color: white; margin: 0; text-align: center; overflow-wrap: anywhere; }
+#app-update { grid-column: 3; color: white; }
+#app-update, #entry-edit { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
+#app-update svg, #entry-edit svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#app-update:focus-visible { outline-color: white; outline-offset: -3px; }
 #status, #update-status, #navigation-status { margin: 8px 0; text-align: center; color: white; }
 .navigation-option:hover { background: var(--brand-dark); }
 .navigation-option:focus-visible { outline-color: white; outline-offset: -3px; }
@@ -110,15 +116,17 @@ body.editing-categories { overflow: hidden; }
 .category-option:not(.is-removed) .plus-icon::after { display: none; }
 #empty-categories { display: block; margin: 24px auto; color: var(--brand); }
 
-#entry-details { text-align: center; margin: 20px 0; }
+#entry-summary { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin-top: 28px; }
+#entry-details { grid-column: 2; text-align: center; margin: 12px 0; overflow-wrap: anywhere; }
 #entry-details small { display: block; color: #777582; margin-top: 8px; }
 #entry-error { color: #a12626; font-size: 14px; }
 #entry-form label { display: grid; gap: 6px; margin: 14px 0; }
 #entry-form input, #entry-form select { width: 100%; min-width: 0; font: inherit; font-size: 16px; padding: 10px; min-height: 44px; border: 1px solid #d4cfe4; border-radius: 10px; background: white; color: inherit; }
 .entry-actions { display: flex; gap: 10px; }
 .entry-actions button { flex: 1; }
-#entry-edit, #entry-delete { width: 100%; margin-top: 12px; }
-#entry-edit { color: var(--brand); }
+#entry-delete { width: 100%; margin-top: 12px; }
+#entry-edit { grid-column: 1; color: var(--brand); }
+#entry-form { padding-top: 24px; }
 #entry-delete { color: #b42323; border-color: #e5bcbc; }
 #entry-delete:hover { background: #fdeaea; }
 

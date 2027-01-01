@@ -335,6 +335,9 @@ test('history details edit offline, preserve drafts, move totals, and delete saf
     await page.locator('.history-entry').first().click();
     await expect(page.locator('#entry-details')).toContainText('Coffee');
     await expect(page.locator('#entry-delete')).toBeHidden();
+    await page.screenshot({ path: 'test-results/entry-details-mobile.png', fullPage: true });
+    const detailsBounds = await page.locator('#entry-details').boundingBox();
+    expect(Math.abs(detailsBounds.x + detailsBounds.width / 2 - 195)).toBeLessThan(2);
     await page.locator('#entry-edit').click();
     await page.locator('#entry-quantity').fill('2');
     await page.locator('#entry-cancel').click();
