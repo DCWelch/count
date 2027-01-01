@@ -3,6 +3,7 @@ import { localInput, parseLocalInput, eventFields, ordered } from './model.mjs';
 export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, updateEntry }) {
   const $ = id => document.getElementById(id);
   const dialog = $('entry-dialog');
+  const confirmation = $('entry-delete-confirmation');
   let selectedId = null, baseline = null, originalDate = '', editing = false;
   const current = () => getEntries().find(entry => entry.id === selectedId && !entry.voided);
   const fail = message => { $('entry-error').textContent = message; $('entry-error').hidden = false; };
@@ -24,6 +25,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
     if (!dialog.open) return;
     const entry = current();
     $('entry-edit').disabled = !isReady() || !entry;
+    $('entry-delete-confirm').disabled = !isReady() || !entry;
     $('entry-form').querySelectorAll('input, select, button').forEach(control => { control.disabled = !isReady() || !entry; });
     $('entry-cancel').disabled = false;
     if (!entry) { fail('This entry has been deleted.'); return; }
@@ -48,9 +50,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
     editing = true; $('entry-error').hidden = true;
     options($('entry-category'), ordered(getCategories(), null, true), entry.categoryId);
     subcategories(entry.subcategoryId);
-    $('entry-quantity').value = entry.quantity;
     $('entry-date').value = originalDate;
-    $('entry-zone').textContent = `Date and time are shown in your device's time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`;
     $('entry-summary').hidden = true;
     $('entry-details').hidden = true; $('entry-edit').hidden = true; $('entry-form').hidden = false;
     refresh(); $('entry-category').focus();
@@ -62,7 +62,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
     if ((entry.revision || 0) !== baseline.revision) { fail('This entry changed on another device. Cancel and reopen Edit before saving.'); return; }
     try {
       const categoryId = $('entry-category').value, subcategoryId = $('entry-subcategory').value || null;
-      const quantity = Number($('entry-quantity').value);
+      const quantity = baseline.quantity;
       const categories = getCategories();
       if (!categories.some(c => c.id === categoryId && c.parentId === null)
         || (subcategoryId && !categories.some(c => c.id === subcategoryId && c.parentId === categoryId))) throw new Error('Choose a valid category and subcategory.');
@@ -70,33 +70,44 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
       const date = changedTime ? parseLocalInput($('entry-date').value) : baseline.occurredAt.toDate();
       const fields = eventFields(categoryId, subcategoryId, quantity, date);
       // Preserve the original zone, instant (including seconds), and local date unless time was edited.
-      const patch = { categoryId, subcategoryId, quantity };
+      const patch = { categoryId, subcategoryId };
       if (changedTime) Object.assign(patch, { occurredAt: date, localDate: fields.localDate, timeZone: fields.timeZone, utcOffsetMinutes: fields.utcOffsetMinutes });
-      if (!changedTime && categoryId === baseline.categoryId && subcategoryId === baseline.subcategoryId && quantity === baseline.quantity) { view(); return; }
+      if (!changedTime && categoryId === baseline.categoryId && subcategoryId === baseline.subcategoryId) { view(); return; }
       updateEntry(selectedId, patch, baseline.revision);
       dialog.close();
     } catch (err) { fail(err.message); }
   };
   $('entry-delete').onclick = () => {
     if (!current() || !isReady()) return;
+    confirmation.showModal(); refresh();
+  };
+  $('entry-delete-cancel').onclick = () => confirmation.close();
+  $('entry-delete-close').onclick = () => confirmation.close();
+  confirmation.addEventListener('close', () => { if (dialog.open) $('entry-delete').focus(); });
+  $('entry-delete-confirm').onclick = () => {
+    if (!current() || !isReady()) return;
+    confirmation.close();
     updateEntry(selectedId, { voided: true });
     dialog.close();
   };
   $('entry-cancel').onclick = () => { view(); $('entry-edit').focus(); };
   $('entry-close').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
+    if (confirmation.open) confirmation.close();
     document.body.classList.remove('editing-categories');
     const target = [...document.querySelectorAll('.history-entry')].find(node => node.dataset.entryId === selectedId);
     (target || document.querySelector('#history summary')).focus();
     selectedId = null; baseline = null; editing = false;
   });
-  let backdropPress = false;
-  const outside = event => { const r = dialog.getBoundingClientRect(); return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom; };
-  dialog.addEventListener('pointerdown', event => { backdropPress = event.target === dialog && outside(event); });
-  dialog.addEventListener('click', event => {
-    if (backdropPress && event.target === dialog && outside(event)) dialog.close();
-    backdropPress = false;
-  });
+  for (const modal of [dialog, confirmation]) {
+    let backdropPress = false;
+    const outside = event => { const r = modal.getBoundingClientRect(); return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom; };
+    modal.addEventListener('pointerdown', event => { backdropPress = event.target === modal && outside(event); });
+    modal.addEventListener('click', event => {
+      if (backdropPress && event.target === modal && outside(event)) modal.close();
+      backdropPress = false;
+    });
+  }
   return {
     open(id) {
       selectedId = id;
@@ -105,7 +116,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
       document.body.classList.add('editing-categories');
     },
     refresh,
-    reset() { if (dialog.open) dialog.close(); },
+    reset() { if (confirmation.open) confirmation.close(); if (dialog.open) dialog.close(); },
     isOpen: () => dialog.open
   };
 }
