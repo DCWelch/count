@@ -96,7 +96,7 @@ ul { list-style: none; padding: 0; margin: 0; }
 body.editing-categories { overflow: hidden; }
 #category-editor, #entry-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 20px; border: 1px solid #ffffffb3; border-radius: 22px; background: #f8f7fcf2; color: inherit; box-shadow: 0 16px 60px #29273326; }
 #category-editor::backdrop, #entry-dialog::backdrop { background: #29273333; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-#category-editor h2, #entry-dialog h2 { margin: 0; text-align: center; font-size: 26px; }
+#category-editor h2, #entry-dialog h2 { margin: 0; padding: 0 28px; text-align: center; font-size: 26px; }
 #category-editor-note { text-align: center; margin: 8px 0 16px; }
 #category-editor-error { color: var(--brand-dark); font-size: 14px; }
 #category-options { display: grid; gap: 10px; }
@@ -108,7 +108,6 @@ body.editing-categories { overflow: hidden; }
 .category-option.is-removed .category-option-name { filter: grayscale(1); opacity: .5; }
 .category-option .count-button { width: 44px; height: 44px; }
 .category-option:not(.is-removed) .plus-icon::after { display: none; }
-#close-category-editor { display: block; width: 100%; margin-top: 16px; }
 #empty-categories { display: block; margin: 24px auto; color: var(--brand); }
 
 #entry-details { text-align: center; margin: 20px 0; }
@@ -118,7 +117,10 @@ body.editing-categories { overflow: hidden; }
 #entry-form input, #entry-form select { width: 100%; min-width: 0; font: inherit; font-size: 16px; padding: 10px; min-height: 44px; border: 1px solid #d4cfe4; border-radius: 10px; background: white; color: inherit; }
 .entry-actions { display: flex; gap: 10px; }
 .entry-actions button { flex: 1; }
-#entry-edit, #entry-close, #entry-delete { width: 100%; margin-top: 12px; }
+#entry-edit, #entry-delete { width: 100%; margin-top: 12px; }
 #entry-edit { color: var(--brand); }
 #entry-delete { color: #b42323; border-color: #e5bcbc; }
 #entry-delete:hover { background: #fdeaea; }
+
+.modal-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; font-family: Arial, sans-serif; font-size: 28px; line-height: 1; }
+.modal-close:hover, .modal-close:active { background: transparent; }

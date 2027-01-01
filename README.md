@@ -129,7 +129,7 @@ Pinned Firebase files came from `https://www.gstatic.com/firebasejs/12.7.0/` (`f
 
 ### Editing Counting History
 
-Click an entry to see its details, then **Edit** to change its category, subcategory, quantity, date, or time. **Save** queues the change immediately, including offline. **Cancel**, Close, Escape, or clicking the backdrop discards unsaved form changes. The red **Delete** button appears only in edit mode and marks the entry voided; its stored record remains. The brief undo toast after adding a count is unchanged.
+Click an entry to see its details, then **Edit** to change its category, subcategory, quantity, date, or time. **Save** queues the change immediately, including offline. **Cancel**, the top-right X, Escape, or clicking the backdrop discards unsaved form changes. The red **Delete** button appears only in edit mode and marks the entry voided; its stored record remains. The brief undo toast after adding a count is unchanged.
 
 **Before deploying this release, publish the updated `firestore.rules` to your default Firestore database.** Existing rules allow undo but will reject entry edits. No data migration is needed. Entry IDs and creation timestamps stay unchanged; edits add an incrementing `revision` and server `updatedAt`. Security rules reject stale revisions and edits to deleted entries, including delayed offline writes. If a queued edit is rejected, the app shows an error and Firestore restores the server version; reopen the entry and reapply the edit after syncing.
 

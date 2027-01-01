@@ -296,7 +296,7 @@ test('category visibility persists offline and syncs without losing counts or ch
     await expect(second.locator('#card-count-coffee')).toBeHidden();
     await openEditor();
     await page.getByRole('button', { name: 'Add Coffee', exact: true }).click();
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Close category editor', exact: true }).click();
     await expect(coffeeTotal(page)).toHaveText('1');
     await page.getByRole('button', { name: 'Coffee subcategories', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Count Latte', exact: true })).toBeVisible();
@@ -307,11 +307,11 @@ test('category visibility persists offline and syncs without losing counts or ch
     for (const name of ['Ice Cream', 'Coffee', 'Soda', 'Tea', 'Hot Cocoa']) {
       await page.getByRole('button', { name: `Remove ${name}`, exact: true }).click();
     }
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Close category editor', exact: true }).click();
     await expect(page.locator('#cards .card:visible')).toHaveCount(0);
     await page.getByRole('button', { name: 'Choose categories', exact: true }).click();
     await page.getByRole('button', { name: 'Add Tea', exact: true }).click();
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Close category editor', exact: true }).click();
     await expect(page.locator('#card-count-tea')).toBeVisible();
     await expect(page.locator('#empty-categories')).toBeHidden();
     await expect(page.locator('#error')).toBeHidden();
