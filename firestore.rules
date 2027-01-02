@@ -7,16 +7,23 @@ service cloud.firestore {
       allow read: if owner(uid);
       function valid(d) {
         return d.keys().hasAll(['name','parentId','archived','order','createdAt'])
-          && d.keys().hasOnly(['name','parentId','archived','order','createdAt'])
+          && d.keys().hasOnly(['name','parentId','archived','order','createdAt','deleted'])
+          && d.get('deleted', false) is bool
+          && (!d.get('deleted', false) || (d.parentId == null && d.archived == true
+            && !(id in ['count-ice-cream','count-coffee','count-soda','count-tea','count-hot-cocoa'])))
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
           && d.archived is bool && d.order is int && d.order >= 0
           && d.createdAt is timestamp
           && (d.parentId == null || (d.parentId is string && d.parentId != id
             && category(uid, d.parentId).parentId == null));
       }
-      allow create: if owner(uid) && valid(request.resource.data) && request.resource.data.createdAt == request.time;
-      allow update: if owner(uid) && valid(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','archived','order']);
+      allow create: if owner(uid) && valid(request.resource.data) && !request.resource.data.get('deleted', false)
+        && request.resource.data.createdAt == request.time;
+      allow update: if owner(uid) && valid(request.resource.data) && !resource.data.get('deleted', false)
+        && ((!request.resource.data.get('deleted', false)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','archived','order']))
+        || (request.resource.data.deleted == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted','archived'])));
       // Archive instead of deleting. Parent IDs and creation time are immutable.
       allow delete: if false;
     }

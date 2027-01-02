@@ -138,3 +138,11 @@ body.editing-categories { overflow: hidden; }
 #add-category { display: grid; place-items: center; margin: 12px auto 0; width: 44px; height: 44px; padding: 0; border: 0; color: var(--brand); }
 #history-error { color: #a12626; font-size: 14px; }
 #history-dialog #entries { margin-top: 16px; }
+
+.custom-category-option { cursor: pointer; }
+.custom-category-name { border: 0; padding: 0; text-align: left; }
+.custom-category-name:hover { background: transparent; }
+.category-rename { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.category-rename input { flex: 1; min-width: 0; width: 0; padding: 8px; border: 1px solid #d4cfe4; border-radius: 8px; font: inherit; font-size: 16px; }
+.custom-category-delete { display: grid; place-items: center; width: 28px; min-height: 28px; padding: 0; border: 0; color: #b42323; flex-shrink: 0; }
+.custom-category-delete:hover { background: #fdeaea; }

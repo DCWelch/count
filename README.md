@@ -141,3 +141,10 @@ The date/time editor uses the device's current time zone. Changing the time reco
 Use **Edit** in the menu, then the **+** below the category list to add a named main category (up to 60 characters). Custom categories have a plain background, support subcategories, and can be hidden or restored without losing counts. Names already present in the local category cache, including hidden categories, are rejected; simultaneous offline additions on different devices can still have the same name and remain separate categories with unique IDs. Built-in categories remain first, followed by custom categories in saved order. Existing Firestore rules already support these additions.
 
 **History** now opens a frosted-glass modal from the menu and is no longer shown below the counters. It retains the 30 most recent active entries. Closing entry details returns to History; closing History returns to the counters. Open modals block automatic app-update reloads.
+
+
+### Rename or delete custom categories
+
+In **Edit**, click a custom category card outside its plus/minus button to rename it. Enter or clicking away saves a changed name; Escape or leaving the name blank cancels. Duplicate names are rejected. The small red X shown during editing deletes a category only when its locally known active total (including subcategory events) is zero. The five built-in categories cannot be renamed or deleted through this UI.
+
+**Publish the updated `firestore.rules` before deploying this release.** Custom-category deletion sets `deleted: true` and `archived: true`, permanently removing the category from both main and Edit lists. Its document and children remain to preserve historical references and accept delayed offline events; any such events still appear in History. No existing quantities or entry documents are removed. Offline/concurrent changes mean the zero-count check is a UI safeguard, not a server-wide assertion. Deleted categories are not offered as new destinations when editing an entry, but an entry already attached to one keeps its reference. A new category may reuse a deleted category's name with a new ID.

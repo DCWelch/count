@@ -48,7 +48,7 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
     baseline = { ...entry, revision: entry.revision || 0 };
     originalDate = localInput(entry.occurredAt.toDate());
     editing = true; $('entry-error').hidden = true;
-    options($('entry-category'), ordered(getCategories(), null, true), entry.categoryId);
+    options($('entry-category'), ordered(getCategories(), null, true).filter(category => !category.deleted || category.id === entry.categoryId), entry.categoryId);
     subcategories(entry.subcategoryId);
     $('entry-date').value = originalDate;
     $('entry-summary').hidden = true;

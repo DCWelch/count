@@ -56,6 +56,10 @@ function render() {
   for (const [index, category] of roots.entries()) {
     const card = $(`card-${category.id}`) || createCard(category);
     if ($('cards').children[index] !== card) $('cards').insertBefore(card, $('cards').children[index] || null);
+    card.querySelector('.category-name').textContent = category.name;
+    card.querySelector('.subcategory-form input').setAttribute('aria-label', `New ${category.name} subcategory`);
+    card.querySelector('.category-toggle').setAttribute('aria-label', `${category.name} subcategories`);
+    card.querySelector('.card-main > .count-button').setAttribute('aria-label', `Count ${category.name}`);
     card.hidden = !!categories.find(item => item.id === category.id)?.archived;
     card.querySelector('.total').textContent = String(FIXED_CATEGORIES.some(item => item.id === category.id) ? fixedCategoryTotal(category, categories, sums) : (sums.get(category.id) || 0));
     const children = ordered(categories, category.id);
@@ -178,7 +182,51 @@ function renderCategoryOptions() {
     let row = $(`option-${category.id}`);
     if (!row) {
       row = el('div', undefined, 'category-option'); row.id = `option-${category.id}`;
-      const title = el('span', category.name, 'category-option-name');
+      const custom = !FIXED_CATEGORIES.some(item => item.id === category.id);
+      const title = custom ? button(category.name, () => {}, 'category-option-name custom-category-name') : el('span', category.name, 'category-option-name');
+      if (custom) {
+        row.classList.add('custom-category-option');
+        const form = el('form', undefined, 'category-rename'); form.hidden = true;
+        const remove = button('', () => {
+          const current = categories.find(item => item.id === category.id);
+          if (!ready || !current || current.deleted || (totals(entries).get(category.id) || 0) !== 0) return;
+          clearError(); closeEdit();
+          watchWrite(catRef(category.id).update({ deleted: true, archived: true }), 'Delete category');
+        }, 'custom-category-delete');
+        const icon = el('span', undefined, 'delete-icon'); icon.setAttribute('aria-hidden', 'true'); remove.append(icon);
+        const input = el('input'); input.maxLength = 60;
+        let originalName = '';
+        function closeEdit(restoreFocus = false) {
+          form.hidden = true; title.hidden = false;
+          if (restoreFocus) title.focus();
+        }
+        function finishEdit(restoreFocus = false) {
+          if (form.hidden) return;
+          const name = input.value.trim();
+          const current = categories.find(item => item.id === category.id);
+          if (!name || name === originalName || !current || current.deleted) { closeEdit(restoreFocus); return; }
+          if (!ready || current.name !== originalName) {
+            error(new Error('This category changed or is still loading. Reopen it before renaming.')); closeEdit(restoreFocus); return;
+          }
+          if ([...FIXED_CATEGORIES, ...categories.filter(item => item.parentId === null && !item.deleted && item.id !== category.id)].some(item => item.name.trim().toLowerCase() === name.toLowerCase())) {
+            error(new Error('Name was not saved: that category already exists.')); closeEdit(restoreFocus); return;
+          }
+          clearError(); watchWrite(catRef(category.id).update({ name }), 'Rename category'); closeEdit(restoreFocus);
+        }
+        row.onclick = event => {
+          if (event.target.closest('.count-button, .category-rename') || !ready || !form.hidden) return;
+          clearError(); originalName = categories.find(item => item.id === category.id)?.name || category.name;
+          input.value = originalName; form.hidden = false; title.hidden = true; input.focus(); input.select();
+        };
+        row.onpointerdown = event => { if (!form.hidden && !event.target.closest('button, input')) event.preventDefault(); };
+        input.onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeEdit(true); } };
+        remove.onpointerdown = event => event.preventDefault();
+        input.onblur = event => { if (event.relatedTarget !== remove) finishEdit(); };
+        remove.onblur = event => { if (event.relatedTarget !== input) finishEdit(); };
+        form.onsubmit = event => { event.preventDefault(); finishEdit(true); };
+        row.finishRename = finishEdit;
+        form.append(remove, input); row.append(form);
+      }
       const toggle = button('', () => {
         const current = categories.find(item => item.id === category.id);
         if (!ready || !current) return;
@@ -191,7 +239,16 @@ function renderCategoryOptions() {
     if ($('category-options').children[index] !== row) $('category-options').insertBefore(row, $('category-options').children[index] || null);
     const removed = !!categories.find(item => item.id === category.id)?.archived;
     row.classList.toggle('is-removed', removed);
-    const toggle = row.querySelector('button');
+    const title = row.querySelector('.category-option-name'); title.textContent = category.name;
+    const remove = row.querySelector('.custom-category-delete');
+    if (remove) {
+      title.setAttribute('aria-label', `Edit ${category.name} category`);
+      row.querySelector('input').setAttribute('aria-label', `Rename ${category.name} category`);
+      remove.setAttribute('aria-label', `Delete ${category.name} category`);
+      remove.disabled = !ready || (totals(entries).get(category.id) || 0) !== 0;
+      remove.title = remove.disabled ? 'Delete is available when the category count is 0.' : `Delete ${category.name}`;
+    }
+    const toggle = row.querySelector('.count-button');
     toggle.disabled = !ready;
     toggle.setAttribute('aria-label', `${removed ? 'Add' : 'Remove'} ${category.name}`);
   }
@@ -208,6 +265,7 @@ $('edit-categories').onclick = openCategoryEditor;
 $('empty-categories').onclick = openCategoryEditor;
 $('close-category-editor').onclick = () => $('category-editor').close();
 $('category-editor').addEventListener('close', () => {
+  for (const row of $('category-options').children) row.finishRename?.();
   resetCategoryForm();
   if (!document.querySelector('dialog[open]')) document.body.classList.remove('editing-categories');
   if (user) $('navigation-toggle').focus();
@@ -238,7 +296,7 @@ $('category-form').onsubmit = event => {
   if (!ready) return;
   const input = $('category-name'), name = input.value.trim();
   if (!name) { input.setCustomValidity('Enter a name.'); input.reportValidity(); return; }
-  if ([...FIXED_CATEGORIES, ...categories.filter(category => category.parentId === null)].some(category => category.name.trim().toLowerCase() === name.toLowerCase())) {
+  if ([...FIXED_CATEGORIES, ...categories.filter(category => category.parentId === null && !category.deleted)].some(category => category.name.trim().toLowerCase() === name.toLowerCase())) {
     input.setCustomValidity('That category already exists. You can restore hidden categories above.'); input.reportValidity(); return;
   }
   clearError();

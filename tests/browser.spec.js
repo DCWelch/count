@@ -437,6 +437,19 @@ test('custom main categories and their children persist offline and sync', async
     await expect(remoteBooks.locator('.total')).toHaveText('2');
     await page.locator('#navigation-toggle').click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit Books category', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Delete Books category', exact: true })).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Rename Books category', exact: true }).fill('Reading');
+    await page.getByRole('textbox', { name: 'Rename Books category', exact: true }).press('Enter');
+    await synced(page);
+    await expect(second.getByRole('button', { name: 'Reading subcategories', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit Reading category', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Rename Reading category', exact: true }).fill('Books');
+    await page.locator('#close-category-editor').click();
+    await expect(page.getByRole('button', { name: 'Books subcategories', exact: true })).toBeVisible();
+
+    await page.locator('#navigation-toggle').click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('button', { name: 'Remove Books', exact: true }).click();
     await expect(books).toBeHidden();
     await page.getByRole('button', { name: 'Add Books', exact: true }).click();
@@ -454,4 +467,46 @@ test('custom main categories and their children persist offline and sync', async
     await expect(page.locator('#navigation-toggle')).toBeFocused();
     await expect(page.locator('#error')).toBeHidden();
   } finally { await secondContext.close(); }
+});
+
+
+test('empty custom categories rename and delete offline without returning to the picker', async ({ page, context }) => {
+  await page.goto('./'); await synced(page); await offlineReady(page);
+  await context.setOffline(true);
+  await page.locator('#navigation-toggle').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('#add-category').click();
+  await page.locator('#category-name').fill('Journal');
+  await page.locator('#category-form button[type=submit]').click();
+  await page.getByRole('button', { name: 'Edit Journal category', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Rename Journal category', exact: true }).fill('Discard');
+  await page.getByRole('textbox', { name: 'Rename Journal category', exact: true }).press('Escape');
+  await expect(page.getByRole('button', { name: 'Edit Journal category', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Journal category', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Rename Journal category', exact: true }).fill('Coffee');
+  await page.getByRole('textbox', { name: 'Rename Journal category', exact: true }).press('Enter');
+  await expect(page.locator('#category-editor-error')).toContainText('already exists');
+  await page.getByRole('button', { name: 'Edit Journal category', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Rename Journal category', exact: true }).fill('Notes');
+  await page.getByRole('textbox', { name: 'Rename Journal category', exact: true }).press('Enter');
+  await page.locator('#close-category-editor').click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Count Notes', exact: true })).toBeVisible();
+  await page.locator('#navigation-toggle').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const row = page.locator('.category-option').filter({ has: page.getByRole('button', { name: 'Edit Notes category', exact: true }) });
+  await row.click({ position: { x: 8, y: 8 } });
+  await expect(page.getByRole('textbox', { name: 'Rename Notes category', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/custom-category-edit-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Delete Notes category', exact: true }).click();
+  await expect(page.locator('#category-options .category-option-name')).toHaveText(['Ice Cream', 'Coffee', 'Soda', 'Tea', 'Hot Cocoa']);
+  await page.locator('#close-category-editor').click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Count Tea', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Count Notes', exact: true })).toHaveCount(0);
+  await context.setOffline(false); await synced(page);
+  await page.locator('#navigation-toggle').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('#category-options .category-option-name')).toHaveCount(5);
+  await expect(page.locator('#error')).toBeHidden();
 });

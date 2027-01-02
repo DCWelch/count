@@ -51,3 +51,21 @@ test('rename/archive preserves historical events and accepts delayed offline cou
   await assertSucceeds(updateDoc(doc(alice, 'users/alice/categories/coffee'), { name: 'Tea', archived: true }));
   await assertSucceeds(setDoc(doc(alice, 'users/alice/entries/delayed'), entry({ subcategoryId: 'matcha' })));
 });
+
+
+test('custom root deletion is an owner-only tombstone with immutable references', async () => {
+  const ref = doc(alice, 'users/alice/categories/custom');
+  await assertSucceeds(setDoc(ref, { ...category(), name: 'Books' }));
+  await assertFails(updateDoc(ref, { deleted: 'true', archived: true }));
+  await assertFails(updateDoc(doc(bob, 'users/alice/categories/custom'), { deleted: true, archived: true }));
+  await assertFails(updateDoc(ref, { deleted: true }));
+  await assertSucceeds(updateDoc(ref, { name: 'Reading' }));
+  await assertSucceeds(updateDoc(ref, { deleted: true, archived: true }));
+  await assertFails(updateDoc(ref, { deleted: false }));
+  await assertFails(deleteDoc(ref));
+  await assertFails(updateDoc(doc(alice, 'users/alice/categories/matcha'), { deleted: true, archived: true }));
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/categories/count-tea'), category()));
+  await assertFails(updateDoc(doc(alice, 'users/alice/categories/count-tea'), { deleted: true, archived: true }));
+  // A delayed offline count still retains a valid reference and remains in History.
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/entries/late-custom'), entry({ categoryId: 'custom' })));
+});

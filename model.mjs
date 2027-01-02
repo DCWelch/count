@@ -43,5 +43,5 @@ export function fixedCategoryTotal(category, categories, sums) {
 export function mainCategories(categories) {
   const names = new Set(FIXED_CATEGORIES.map(category => category.name.toLowerCase()));
   const ids = new Set(FIXED_CATEGORIES.map(category => category.id));
-  return [...FIXED_CATEGORIES, ...ordered(categories, null, true).filter(category => !ids.has(category.id) && !names.has(category.name.trim().toLowerCase()))];
+  return [...FIXED_CATEGORIES, ...ordered(categories, null, true).filter(category => !category.deleted && !ids.has(category.id) && !names.has(category.name.trim().toLowerCase()))];
 }

@@ -55,7 +55,8 @@ test('main categories include custom roots once and retain built-in legacy total
     { id: 'legacy-coffee', name: ' Coffee ', parentId: null, archived: false, order: 0 },
     { id: 'books', name: 'Books', parentId: null, archived: false, order: 5 },
     { id: 'walks', name: 'Walks', parentId: null, archived: true, order: 6 },
-    { id: 'fiction', name: 'Fiction', parentId: 'books', archived: false, order: 0 }
+    { id: 'fiction', name: 'Fiction', parentId: 'books', archived: false, order: 0 },
+    { id: 'deleted', name: 'Old category', parentId: null, archived: true, deleted: true, order: 7 }
   ];
   assert.deepEqual(mainCategories(categories).map(c => c.id), [...FIXED_CATEGORIES.map(c => c.id), 'books', 'walks']);
 });
