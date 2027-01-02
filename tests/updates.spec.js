@@ -45,7 +45,7 @@ test('a legacy v7 worker is replaced without closing all app windows', async ({ 
 test('new releases wait for pending writes and drafts before reloading', async ({ page, request }) => {
   await release(request, { tag: 'before' }); await open(page);
   // Keep the shell online while Firestore queues a real persistent offline write.
-  await page.evaluate(() => firebase.firestore().disableNetwork());
+  await page.evaluate(() => window.countTest.disableNetwork());
   await page.getByRole('button', { name: 'Count Coffee', exact: true }).click();
   await expect(total(page)).toHaveText('1');
   await page.getByRole('button', { name: 'Coffee subcategories', exact: true }).click();
@@ -57,7 +57,7 @@ test('new releases wait for pending writes and drafts before reloading', async (
   await page.waitForTimeout(2500);
   await expect(page.locator('html')).toHaveAttribute('data-test-release', 'before');
   await expect(draft).toHaveValue('Keep this draft');
-  await page.evaluate(() => firebase.firestore().enableNetwork()); await synced(page);
+  await page.evaluate(() => window.countTest.enableNetwork()); await synced(page);
   await page.waitForTimeout(2500);
   await expect(page.locator('html')).toHaveAttribute('data-test-release', 'before');
   await expect(draft).toHaveValue('Keep this draft');

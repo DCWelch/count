@@ -1,0 +1,25 @@
+<!doctype html>
+    <script src="/count/vendor/firebase-app-compat.js"></script>
+    <script src="/count/vendor/firebase-auth-compat.js"></script>
+    <script src="/count/vendor/firebase-firestore-compat.js"></script>
+    <script>
+    window.legacyReady = (async () => {
+      firebase.initializeApp({ apiKey: 'demo-key', projectId: 'demo-count', authDomain: 'demo-count.firebaseapp.com' });
+      const auth = firebase.auth(); auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true });
+      const db = firebase.firestore(); db.useEmulator('127.0.0.1', 8080);
+      await db.enablePersistence({ synchronizeTabs: true });
+      await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+      await auth.signInAnonymously();
+      const root = db.collection('users').doc(auth.currentUser.uid);
+      for (const [id, name] of [['count-ice-cream','Ice Cream'],['count-coffee','Coffee'],['count-soda','Soda'],['count-tea','Tea'],['count-hot-cocoa','Hot Cocoa']]) {
+        await root.collection('categories').doc(id).set({ name, parentId: null, order: 0, archived: false, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      }
+      await db.disableNetwork();
+      const ref = root.collection('entries').doc('queued-before-upgrade');
+      ref.set({ categoryId: 'count-coffee', subcategoryId: null, quantity: 1, occurredAt: firebase.firestore.Timestamp.now(), createdAt: firebase.firestore.FieldValue.serverTimestamp(), localDate: '2027-01-01', timeZone: 'America/New_York', utcOffsetMinutes: -300, voided: false });
+      await new Promise(resolve => { const off = ref.onSnapshot(snapshot => { if (snapshot.exists && snapshot.metadata.hasPendingWrites) { off(); resolve(); } }); });
+      await navigator.serviceWorker.register('/count/sw.js', { scope: '/count/' });
+      await navigator.serviceWorker.ready;
+      return auth.currentUser.uid;
+    })();
+    </script>

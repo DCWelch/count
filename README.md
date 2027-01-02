@@ -82,7 +82,7 @@ Renaming/archiving the same category concurrently uses Firestore's last-write-wi
 
 ## Offline behavior and limits
 
-- Firebase SDK **12.7.0** browser files are checked into `vendor/`, so runtime startup does not depend on a CDN. The service worker caches the entire essential shell atomically, including icons and SDK files.
+- Firebase SDK **12.7.0** modular browser files are checked into `vendor/`, so runtime startup does not depend on a CDN. The service worker caches the entire essential shell atomically, including icons and SDK files.
 - Firestore uses persistent IndexedDB storage with multi-tab synchronization and an unlimited SDK cache size. Authentication uses local persistence. Listeners render local writes immediately and show pending-document counts until server acknowledgement. The indicator counts pending documents, not individual network operations.
 - If persistent storage fails, counting is not enabled. Errors from rejected writes are shown explicitly; Firestore rolls back rejected writes. Correct configuration before retrying. The app blocks its sign-out action while offline, disconnected, or awaiting writes.
 - After initial online sign-in, category preparation, sync, and service-worker installation, the app can close and reopen offline. Normal close/reopen preserves committed IndexedDB writes. Abrupt browser/OS termination before a disk transaction commits is not a guaranteed durable save; no browser app can promise zero loss in that case.
@@ -124,7 +124,7 @@ The worker downloads the complete new shell using fresh HTTP requests, then acti
 
 Browser tests in `tests/updates.spec.js` simulate a legacy v7 upgrade, activation while counts are pending and a draft is open, and an incomplete release download. Test-only deployment controls in `tests/server.mjs` are enabled exclusively with `COUNT_EMULATORS=1`; they are not part of the deployed static app.
 
-Pinned Firebase files came from `https://www.gstatic.com/firebasejs/12.7.0/` (`firebase-app-compat.js`, `firebase-auth-compat.js`, `firebase-firestore-compat.js`). Keep them on the same version when upgrading, retain their license notices, and rerun offline tests. `vendor/LICENSE.firebase` contains the upstream Apache 2.0 license.
+Pinned Firebase files came from `https://www.gstatic.com/firebasejs/12.7.0/` (`firebase-app.js`, `firebase-auth.js`, `firebase-firestore.js`). The imports of `firebase-app.js` inside Auth and Firestore are rewritten to `./firebase-app.js` so they stay offline. The older `*-compat.js` files are retained only for upgrade regression tests. Keep them on the same version when upgrading, retain their license notices, and rerun offline tests. `vendor/LICENSE.firebase` contains the upstream Apache 2.0 license.
 
 
 ### Editing History
@@ -148,3 +148,15 @@ Use **Edit** in the menu, then the **+** below the category list to add a named 
 In **Edit**, click a custom category card outside its plus/minus button to rename it. Enter or clicking away saves a changed name; Escape or leaving the name blank cancels. Duplicate names are rejected. The small red X shown during editing deletes a category only when its locally known active total (including subcategory events) is zero. The five built-in categories cannot be renamed or deleted through this UI.
 
 **Publish the updated `firestore.rules` before deploying this release.** Custom-category deletion sets `deleted: true` and `archived: true`, permanently removing the category from both main and Edit lists. Its document and children remain to preserve historical references and accept delayed offline events; any such events still appear in History. No existing quantities or entry documents are removed. Offline/concurrent changes mean the zero-count check is a UI safeguard, not a server-wide assertion. Deleted categories are not offered as new destinations when editing an entry, but an entry already attached to one keeps its reference. A new category may reuse a deleted category's name with a new ID.
+
+
+### Offline startup on Android
+
+Firebase Auth is initialized with durable IndexedDB/localStorage persistence and no startup popup/redirect resolver. Google sign-in support is passed explicitly only when Sign In is tapped. This avoids loading an online Auth iframe when restoring an existing mobile session. The app uses the same Firebase SDK version (12.7.0), default app name, Auth storage keys, and Firestore cache, preserving installed users' sessions and queued entries. All runtime SDK modules are local and precached; deployment still requires no build step.
+
+After deploying, open the installed app online once, use the refresh icon, and allow it to load the update and sync. Then close it, turn off service, reopen it, and count. Pending events persist through closing and reopening and synchronize automatically when connected again. First-time Google sign-in and initial category setup require internet. Do not uninstall or clear site data to fix an update while counts are unsynced. Browser storage removal/eviction can remove the offline shell and saved data; this cannot be repaired offline. Startup now displays a delayed loading/recovery message if initialization stalls instead of remaining blank.
+
+Regression checks include an Android user agent with touch/mobile settings, a complete browser close/reopen offline, absence of external sign-in startup requests, offline write/reload/reconnect, and migration of a legacy compat session with queued writes.
+
+
+The first counter view is withheld until Authentication, the saved categories, and the saved entries are ready together. The first render uses a matching pair of cache snapshots or server snapshots, so missing data is not temporarily rendered as zero counts or default category visibility. Cached data can be shown offline without waiting for a server; later cross-device changes still appear normally when synchronized.

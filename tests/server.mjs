@@ -29,9 +29,9 @@ http.createServer(async (req, res) => {
     }
     if (process.env.COUNT_EMULATORS === '1' && file.endsWith(path.sep + 'app.js')) {
       bytes = Buffer.from(bytes.toString()
-        .replace('auth = firebase.auth(); db = firebase.firestore();', "auth = firebase.auth(); db = firebase.firestore(); auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true });")
-        .replace('await db.enablePersistence', "db.useEmulator('127.0.0.1', 8080); await db.enablePersistence")
-        .replace('auth.onAuthStateChanged(current => {', "await new Promise(resolve => { const off = auth.onAuthStateChanged(() => { off(); resolve(); }); }); if (!auth.currentUser) await auth.signInAnonymously(); auth.onAuthStateChanged(current => {"));
+        .replace("import { initializeApp }", "import { connectAuthEmulator, signInAnonymously } from './vendor/firebase-auth.js'; import { connectFirestoreEmulator, disableNetwork, enableNetwork, getDoc } from './vendor/firebase-firestore.js'; import { initializeApp }")
+        .replace('await enableMultiTabIndexedDbPersistence(db);', "connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8080); window.countTest = { uid: () => auth.currentUser.uid, disableNetwork: () => disableNetwork(db), enableNetwork: () => enableNetwork(db), category: async id => (await getDoc(doc(db, 'users', auth.currentUser.uid, 'categories', id))).data() }; await enableMultiTabIndexedDbPersistence(db);")
+        .replace('onAuthStateChanged(auth, current => {', "await new Promise(resolve => { const off = onAuthStateChanged(auth, () => { off(); resolve(); }); }); if (!auth.currentUser) await signInAnonymously(auth); onAuthStateChanged(auth, current => {"));
       if (release.legacy) {
         bytes = Buffer.from(bytes.toString().replace("import { startAppUpdates } from './updates.mjs';", '').replace(/startAppUpdates\(\{[\s\S]*$/, "navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).then(() => navigator.serviceWorker.ready).then(() => { document.documentElement.dataset.offlineReady = 'true'; });"));
       }

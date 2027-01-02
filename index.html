@@ -14,14 +14,12 @@
   <link rel="preload" href="./fonts/lobster-two-regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./fonts/google-fonts.css">
   <link rel="stylesheet" href="./styles.css">
-  <script defer src="./vendor/firebase-app-compat.js"></script>
-  <script defer src="./vendor/firebase-auth-compat.js"></script>
-  <script defer src="./vendor/firebase-firestore-compat.js"></script>
   <script defer src="./config.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <main>
+    <p id="startup-status" class="fine" role="status" hidden>Opening saved counts…</p>
     <p id="error" role="alert" hidden></p>
     <section id="welcome" hidden>
       <button id="sign-in" class="primary">Sign In to Count</button>
@@ -95,6 +93,32 @@
     </div>
   </dialog>
   <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
-  <script>window.addEventListener('load', () => { if (!window.countBooted) document.getElementById('error').textContent = 'Count could not start. Reconnect and reload this page.', document.getElementById('error').hidden = false; });</script>
+  <script>
+    let startupTimer, startupHelpTimer;
+    window.beginCountStartup = () => {
+      window.countStarted = false;
+      clearTimeout(startupTimer); clearTimeout(startupHelpTimer);
+      document.getElementById('startup-status').textContent = 'Opening saved counts…';
+      startupTimer = setTimeout(() => {
+        if (!window.countStarted) document.getElementById('startup-status').hidden = false;
+      }, 1500);
+      startupHelpTimer = setTimeout(() => {
+        if (!window.countStarted) document.getElementById('startup-status').textContent = 'Count is taking longer to open. Reconnect once and reopen if this continues.';
+      }, 10000);
+    };
+    window.finishCountStartup = () => {
+      window.countStarted = true;
+      clearTimeout(startupTimer); clearTimeout(startupHelpTimer);
+      document.getElementById('startup-status').hidden = true;
+    };
+    window.beginCountStartup();
+    window.addEventListener('load', () => {
+      if (!window.countBooted) {
+        window.finishCountStartup();
+        document.getElementById('error').textContent = 'Count could not start. Reconnect and reload this page.';
+        document.getElementById('error').hidden = false;
+      }
+    });
+  </script>
 </body>
 </html>

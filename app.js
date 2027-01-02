@@ -1,3 +1,6 @@
+import { initializeApp } from './vendor/firebase-app.js';
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from './vendor/firebase-auth.js';
+import { initializeFirestore, CACHE_SIZE_UNLIMITED, enableMultiTabIndexedDbPersistence, collection, doc, onSnapshot, updateDoc, setDoc, runTransaction, waitForPendingWrites, Timestamp, serverTimestamp } from './vendor/firebase-firestore.js';
 import { totals, ordered, eventFields, FIXED_CATEGORIES, fixedCategoryTotal, mainCategories } from './model.mjs';
 import { countFeedback } from './feedback.mjs';
 import { setupEntryEditor } from './entry-editor.mjs';
@@ -9,8 +12,9 @@ const el = (tag, text, className) => { const node = document.createElement(tag);
 const button = (text, action, className) => { const b = el('button', text, className); b.type = 'button'; b.onclick = action; return b; };
 let db, auth, user, categories = [], entries = [], unsubscribers = [], ready = false, pending = 0, fromCache = true, lastUndo = null, toastTimer;
 let snapshots = { categories: null, entries: null };
-let session = 0, preparing = false, unsettledWrites = 0;
+let session = 0, preparing = false, unsettledWrites = 0, countsPresented = false;
 function error(err) {
+  window.finishCountStartup?.();
   $('error').textContent = err.message || String(err); $('error').hidden = false;
   if ($('history-dialog').open) { $('history-error').textContent = $('error').textContent; $('history-error').hidden = false; }
   if ($('entry-dialog').open) { $('entry-error').textContent = $('error').textContent; $('entry-error').hidden = false; }
@@ -22,8 +26,8 @@ function watchWrite(promise, label = 'Change', onFailure) {
   unsettledWrites++;
   promise.catch(err => { if (owner !== session) return; onFailure?.(); error(new Error(`${label} could not sync (${err.code || err.message}). Check your connection and Firebase rules before retrying.`)); }).finally(() => { unsettledWrites--; });
 }
-const catRef = id => db.collection('users').doc(user.uid).collection('categories').doc(id);
-const entryRef = id => db.collection('users').doc(user.uid).collection('entries').doc(id);
+const catRef = id => doc(db, 'users', user.uid, 'categories', id);
+const entryRef = id => doc(db, 'users', user.uid, 'entries', id);
 const nameOf = id => FIXED_CATEGORIES.find(c => c.id === id)?.name || categories.find(c => c.id === id)?.name || 'Archived category';
 function updateStatus() {
   const message = !user ? '' : pending ? `${pending} change${pending === 1 ? '' : 's'} waiting to sync` : !navigator.onLine ? 'Offline' : '';
@@ -46,9 +50,16 @@ function setNavigationMenu(open, restoreFocus = false) {
 }
 function render() {
   updateStatus();
-  $('counter').hidden = !user;
   $('welcome').hidden = !!user;
-  if (!user) return;
+  // Don't paint defaults while Auth, categories, and entries restore independently.
+  // For the first frame, use a complete cache pair or a complete server pair.
+  const initialPair = snapshots.categories && snapshots.entries
+    && (!navigator.onLine || snapshots.categories.metadata.fromCache === snapshots.entries.metadata.fromCache);
+  if (!user || !ready || (!countsPresented && !initialPair)) {
+    $('counter').hidden = true;
+    if (!user) window.finishCountStartup?.();
+    return;
+  }
   $('account').textContent = user.email || 'Signed in';
   const sums = totals(entries);
   const roots = mainCategories(categories);
@@ -94,7 +105,7 @@ function render() {
             error(new Error('Name was not saved: that subcategory already exists.')); closeEdit(restoreFocus); return;
           }
           clearError();
-          watchWrite(catRef(child.id).update({ name }), 'Rename subcategory');
+          watchWrite(updateDoc(catRef(child.id), { name }), 'Rename subcategory');
           closeEdit(restoreFocus);
         }
         input.oninput = () => input.setCustomValidity('');
@@ -161,14 +172,17 @@ function render() {
     open.append(label); row.append(open); $('entries').append(row);
   }
   if (!recent.length) $('entries').append(el('li', ready ? 'No entries yet.' : 'Loading saved entries…'));
+  countsPresented = true;
+  $('counter').hidden = false;
+  window.finishCountStartup?.();
 }
 const entryEditor = setupEntryEditor({
   getEntries: () => entries, getCategories: () => categories, isReady: () => ready, nameOf,
   updateEntry(id, patch, revision) {
     clearError();
-    if (patch.occurredAt) patch.occurredAt = firebase.firestore.Timestamp.fromDate(patch.occurredAt);
-    if (revision !== undefined) Object.assign(patch, { revision: revision + 1, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-    watchWrite(entryRef(id).update(patch), patch.voided ? 'Delete entry' : 'Edit entry');
+    if (patch.occurredAt) patch.occurredAt = Timestamp.fromDate(patch.occurredAt);
+    if (revision !== undefined) Object.assign(patch, { revision: revision + 1, updatedAt: serverTimestamp() });
+    watchWrite(updateDoc(entryRef(id), patch), patch.voided ? 'Delete entry' : 'Edit entry');
     if (lastUndo === id) { lastUndo = null; $('toast').hidden = true; }
   }
 });
@@ -191,7 +205,7 @@ function renderCategoryOptions() {
           const current = categories.find(item => item.id === category.id);
           if (!ready || !current || current.deleted || (totals(entries).get(category.id) || 0) !== 0) return;
           clearError(); closeEdit();
-          watchWrite(catRef(category.id).update({ deleted: true, archived: true }), 'Delete category');
+          watchWrite(updateDoc(catRef(category.id), { deleted: true, archived: true }), 'Delete category');
         }, 'custom-category-delete');
         const icon = el('span', undefined, 'delete-icon'); icon.setAttribute('aria-hidden', 'true'); remove.append(icon);
         const input = el('input'); input.maxLength = 60;
@@ -211,7 +225,7 @@ function renderCategoryOptions() {
           if ([...FIXED_CATEGORIES, ...categories.filter(item => item.parentId === null && !item.deleted && item.id !== category.id)].some(item => item.name.trim().toLowerCase() === name.toLowerCase())) {
             error(new Error('Name was not saved: that category already exists.')); closeEdit(restoreFocus); return;
           }
-          clearError(); watchWrite(catRef(category.id).update({ name }), 'Rename category'); closeEdit(restoreFocus);
+          clearError(); watchWrite(updateDoc(catRef(category.id), { name }), 'Rename category'); closeEdit(restoreFocus);
         }
         row.onclick = event => {
           if (event.target.closest('.count-button, .category-rename') || !ready || !form.hidden) return;
@@ -231,7 +245,7 @@ function renderCategoryOptions() {
         const current = categories.find(item => item.id === category.id);
         if (!ready || !current) return;
         clearError();
-        watchWrite(catRef(category.id).update({ archived: !current.archived }), 'Category visibility');
+        watchWrite(updateDoc(catRef(category.id), { archived: !current.archived }), 'Category visibility');
       }, 'count-button');
       const icon = el('span', undefined, 'plus-icon'); icon.setAttribute('aria-hidden', 'true'); toggle.append(icon);
       row.append(title, toggle); $('category-options').append(row);
@@ -302,7 +316,7 @@ $('category-form').onsubmit = event => {
   clearError();
   const ref = catRef(crypto.randomUUID());
   const order = Math.max(FIXED_CATEGORIES.length - 1, ...categories.filter(category => category.parentId === null).map(category => category.order)) + 1;
-  watchWrite(ref.set({ name, parentId: null, archived: false, order, createdAt: firebase.firestore.FieldValue.serverTimestamp() }), 'Add category');
+  watchWrite(setDoc(ref, { name, parentId: null, archived: false, order, createdAt: serverTimestamp() }), 'Add category');
   resetCategoryForm(); $('add-category').focus();
 };
 $('show-history').onclick = () => {
@@ -333,7 +347,7 @@ function archiveSubcategory(id) {
     error(new Error('A subcategory can only be deleted when its count is 0.'));
     return;
   }
-  watchWrite(catRef(id).update({ archived: true }), 'Delete subcategory');
+  watchWrite(updateDoc(catRef(id), { archived: true }), 'Delete subcategory');
 }
 function countButton(name, categoryId, subcategoryId = null) {
   const add = button('', event => {
@@ -380,7 +394,7 @@ function createCard(category) {
     }
     const siblings = ordered(categories, category.id, true);
     const ref = catRef(crypto.randomUUID());
-    watchWrite(ref.set({ name, parentId: category.id, order: Math.max(-1, ...siblings.map(child => child.order)) + 1, archived: false, createdAt: firebase.firestore.FieldValue.serverTimestamp() }), 'Subcategory');
+    watchWrite(setDoc(ref, { name, parentId: category.id, order: Math.max(-1, ...siblings.map(child => child.order)) + 1, archived: false, createdAt: serverTimestamp() }), 'Subcategory');
     input.value = ''; form.hidden = true; add.hidden = false; add.focus();
   };
   panel.append(el('div', undefined, 'subcategory-list'), add, form);
@@ -395,10 +409,10 @@ async function prepareCategories() {
   try {
     // One-time online setup. Transactions avoid duplicate creation or timestamp
     // conflicts when two devices initialize the same account concurrently.
-    await db.runTransaction(async transaction => {
+    await runTransaction(db, async transaction => {
       const docs = await Promise.all(refs.map(ref => transaction.get(ref)));
       docs.forEach((doc, index) => {
-        if (!doc.exists) transaction.set(refs[index], { name: FIXED_CATEGORIES[index].name, parentId: null, order: index, archived: false, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        if (!doc.exists()) transaction.set(refs[index], { name: FIXED_CATEGORIES[index].name, parentId: null, order: index, archived: false, createdAt: serverTimestamp() });
       });
     });
   } catch (err) {
@@ -411,7 +425,7 @@ function record(categoryId, subcategoryId = null, quantity = 1, date = new Date(
   const data = eventFields(categoryId, subcategoryId, quantity, date);
   // A new random document ID per intentional action; Firestore retries this same write/ID.
   const ref = entryRef(crypto.randomUUID());
-  watchWrite(ref.set({ ...data, occurredAt: firebase.firestore.Timestamp.fromDate(date), createdAt: firebase.firestore.FieldValue.serverTimestamp() }), 'Count', () => { if (lastUndo === ref.id) $('toast').hidden = true; });
+  watchWrite(setDoc(ref, { ...data, occurredAt: Timestamp.fromDate(date), createdAt: serverTimestamp() }), 'Count', () => { if (lastUndo === ref.id) $('toast').hidden = true; });
   lastUndo = ref.id;
   $('toast').querySelector('span').textContent = `${nameOf(subcategoryId || categoryId)} +${quantity}`;
   $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 8000);
@@ -419,18 +433,20 @@ function record(categoryId, subcategoryId = null, quantity = 1, date = new Date(
 function undoEntry(id) {
   if (!ready) return;
   // Idempotent tombstone: concurrent undo actions cannot subtract twice.
-  watchWrite(entryRef(id).update({ voided: true }), 'Undo');
+  watchWrite(updateDoc(entryRef(id), { voided: true }), 'Undo');
   if (lastUndo === id) $('toast').hidden = true;
 }
 async function boot() {
   try {
-    firebase.initializeApp(window.firebaseConfig);
-    auth = firebase.auth(); db = firebase.firestore();
-    db.settings({ cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED });
+    const firebaseApp = initializeApp(window.firebaseConfig);
+    // Restore the saved session without loading Google's online sign-in iframe.
+    auth = initializeAuth(firebaseApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+    db = initializeFirestore(firebaseApp, { cacheSizeBytes: CACHE_SIZE_UNLIMITED });
     // Explicitly fail closed if durable cache is unavailable, rather than silently counting in RAM.
-    await db.enablePersistence({ synchronizeTabs: true });
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    auth.onAuthStateChanged(current => {
+    await enableMultiTabIndexedDbPersistence(db);
+    onAuthStateChanged(auth, current => {
+      if (current) window.beginCountStartup?.();
+      countsPresented = false;
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
       snapshots = { categories: null, entries: null }; user = current; preparing = false; setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
       entryEditor.reset();
@@ -443,7 +459,7 @@ async function boot() {
       if (!user) return;
       const owner = session;
       for (const kind of ['categories', 'entries']) {
-        unsubscribers.push(db.collection('users').doc(user.uid).collection(kind).onSnapshot({ includeMetadataChanges: true }, snapshot => {
+        unsubscribers.push(onSnapshot(collection(db, 'users', user.uid, kind), { includeMetadataChanges: true }, snapshot => {
           if (owner !== session) return;
           snapshots[kind] = snapshot;
           const data = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id, pending: doc.metadata.hasPendingWrites }));
@@ -458,13 +474,13 @@ async function boot() {
     }, error);
     $('sign-in').onclick = async () => {
       clearError(); $('sign-in').disabled = true;
-      try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); await navigator.storage?.persist?.(); }
+      try { await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver); await navigator.storage?.persist?.(); }
       catch (err) { error(new Error(`Google sign-in failed (${err.code || err.message}). Allow pop-ups and try in Safari or Chrome while online.`)); }
       finally { $('sign-in').disabled = false; }
     };
     $('sign-out').onclick = async () => {
       if (!navigator.onLine || fromCache || pending) { error(new Error('Wait until all changes are synced before signing out.')); return; }
-      try { await db.waitForPendingWrites(); await auth.signOut(); } catch (err) { error(err); }
+      try { await waitForPendingWrites(db); await signOut(auth); } catch (err) { error(err); }
     };
   } catch (err) {
     $('status').textContent = 'Storage unavailable';
@@ -487,7 +503,8 @@ document.addEventListener('focusin', event => {
   if (!$('navigation-control').contains(event.target)) setNavigationMenu(false);
 });
 $('undo').onclick = () => lastUndo && undoEntry(lastUndo);
-window.addEventListener('online', updateStatus); window.addEventListener('offline', updateStatus);
+const connectivityChanged = () => { if (user && !countsPresented) render(); else updateStatus(); };
+window.addEventListener('online', connectivityChanged); window.addEventListener('offline', connectivityChanged);
 boot();
 startAppUpdates({
   canReload: () => !unsettledWrites && !preparing && (!user || (ready && !pending && !fromCache))

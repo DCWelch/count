@@ -204,7 +204,7 @@ test('custom subcategories persist offline, roll up to their parent, and sync ac
     await expect(stableTemporaryRow).toHaveCount(0);
     await synced(page); await synced(second);
     await expect(second.getByRole('button', { name: 'Count Temporary', exact: true })).toHaveCount(0);
-    const archived = await page.evaluate(async id => (await firebase.firestore().collection('users').doc(firebase.auth().currentUser.uid).collection('categories').doc(id.replace('subcategory-', '')).get()).data(), temporaryRowId);
+    const archived = await page.evaluate(async id => await window.countTest.category(id.replace('subcategory-', '')), temporaryRowId);
     expect(archived.archived).toBe(true); expect(archived.name).toBe('Temporary');
     const dimensions = await root.evaluate(b => {
       const a = b.getBoundingClientRect(), p = b.querySelector('.plus-icon').getBoundingClientRect();
@@ -231,10 +231,13 @@ test('pending count and login survive closing the browser and reopening offline'
     await expect(tab.locator('#status')).toContainText('waiting to sync');
     await tab.waitForTimeout(500);
     await browserContext.close();
-    browserContext = await chromium.launchPersistentContext(profile, { headless: true, channel: 'chromium', offline: true });
+    browserContext = await chromium.launchPersistentContext(profile, { headless: true, channel: 'chromium', offline: true, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' });
     tab = await browserContext.newPage();
+    const externalSignInRequests = [];
+    tab.on('request', request => { if (/apis\.google\.com|firebaseapp\.com\/.*auth|gstatic\.com\/firebasejs/.test(request.url())) externalSignInRequests.push(request.url()); });
     await tab.goto('http://127.0.0.1:4173/count/');
-    await expect(coffeeTotal(tab)).toHaveText('1');
+    await expect(coffeeTotal(tab)).toHaveText('1', { timeout: 5000 });
+    expect(externalSignInRequests).toEqual([]);
     await expect(tab.locator('#status')).toContainText('waiting to sync');
     await tab.getByRole('button', { name: 'Count Coffee', exact: true }).click();
     await expect(coffeeTotal(tab)).toHaveText('2');
