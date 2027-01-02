@@ -38,3 +38,10 @@ export function fixedCategoryTotal(category, categories, sums) {
   const ids = new Set([category.id, ...categories.filter(c => c.parentId === null && c.name.trim().toLowerCase() === category.name.toLowerCase()).map(c => c.id)]);
   return [...ids].reduce((sum, id) => sum + (sums.get(id) || 0), 0);
 }
+
+// Matching legacy roots already contribute to the built-in cards; don't show them twice.
+export function mainCategories(categories) {
+  const names = new Set(FIXED_CATEGORIES.map(category => category.name.toLowerCase()));
+  const ids = new Set(FIXED_CATEGORIES.map(category => category.id));
+  return [...FIXED_CATEGORIES, ...ordered(categories, null, true).filter(category => !ids.has(category.id) && !names.has(category.name.trim().toLowerCase()))];
+}

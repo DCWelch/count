@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { totals, ordered, localDate, localInput, parseLocalInput, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from '../model.mjs';
+import { totals, ordered, localDate, localInput, parseLocalInput, eventFields, FIXED_CATEGORIES, fixedCategoryTotal, mainCategories } from '../model.mjs';
 
 test('fixed cards include matching legacy roots without double-counting children', () => {
   const coffee = FIXED_CATEGORIES.find(c => c.name === 'Coffee');
@@ -47,4 +47,15 @@ test('invalid quantities, times and future entries are rejected', () => {
   assert.throws(() => eventFields('a', null, 1, new Date(Date.now() + 3600000)));
   assert.throws(() => parseLocalInput('2025-02-30T12:00'));
   assert.throws(() => parseLocalInput('invalid'));
+});
+
+
+test('main categories include custom roots once and retain built-in legacy totals', () => {
+  const categories = [
+    { id: 'legacy-coffee', name: ' Coffee ', parentId: null, archived: false, order: 0 },
+    { id: 'books', name: 'Books', parentId: null, archived: false, order: 5 },
+    { id: 'walks', name: 'Walks', parentId: null, archived: true, order: 6 },
+    { id: 'fiction', name: 'Fiction', parentId: 'books', archived: false, order: 0 }
+  ];
+  assert.deepEqual(mainCategories(categories).map(c => c.id), [...FIXED_CATEGORIES.map(c => c.id), 'books', 'walks']);
 });

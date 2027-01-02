@@ -94,9 +94,9 @@ export function setupEntryEditor({ getEntries, getCategories, isReady, nameOf, u
   $('entry-close').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
     if (confirmation.open) confirmation.close();
-    document.body.classList.remove('editing-categories');
+    if (!document.querySelector('dialog[open]')) document.body.classList.remove('editing-categories');
     const target = [...document.querySelectorAll('.history-entry')].find(node => node.dataset.entryId === selectedId);
-    (target || document.querySelector('#history summary')).focus();
+    (target || document.getElementById('history-close')).focus();
     selectedId = null; baseline = null; editing = false;
   });
   for (const modal of [dialog, confirmation]) {

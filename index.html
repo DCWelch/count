@@ -32,6 +32,7 @@
           <div id="navigation-panel" inert aria-hidden="true">
             <nav id="navigation-menu" aria-label="Main navigation">
               <button id="show-counts" type="button" class="navigation-option">Counts</button>
+              <button id="show-history" type="button" class="navigation-option">History</button>
               <button id="edit-categories" type="button" class="navigation-option">Edit</button>
               <button id="show-stats" type="button" class="navigation-option">Stats</button>
               <button id="sign-out" type="button" class="navigation-option">Sign Out</button>
@@ -49,16 +50,26 @@
       </header>
       <div id="cards"></div>
       <button id="empty-categories" type="button" hidden>Choose categories</button>
-      <details id="history"><summary>Counting History</summary><ul id="entries"></ul></details>
       <p id="offline-warning" class="fine" role="status" hidden></p>
     </section>
   </main>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <button id="history-close" class="modal-close" type="button" aria-label="Close history" autofocus><span aria-hidden="true">×</span></button>
+    <h2 id="history-title">History</h2>
+    <p id="history-error" role="alert" hidden></p>
+    <ul id="entries"></ul>
+  </dialog>
   <dialog id="category-editor" aria-labelledby="category-editor-title" aria-describedby="category-editor-note">
     <button id="close-category-editor" class="modal-close" type="button" aria-label="Close category editor" autofocus><span aria-hidden="true">×</span></button>
     <h2 id="category-editor-title">Edit categories</h2>
     <p id="category-editor-note" class="fine">Choose what appears. Your counts stay saved.</p>
     <p id="category-editor-error" role="alert" hidden></p>
     <div id="category-options"></div>
+    <button id="add-category" type="button" aria-label="Add category"><span class="plus-icon" aria-hidden="true"></span></button>
+    <form id="category-form" class="subcategory-form" hidden>
+      <input id="category-name" aria-label="New category name" placeholder="Category name" maxlength="60" required>
+      <button type="submit">Add</button><button id="cancel-category" type="button">Cancel</button>
+    </form>
   </dialog>
   <dialog id="entry-dialog" aria-label="Count entry details">
     <button id="entry-close" class="modal-close" type="button" aria-label="Close entry details" autofocus><span aria-hidden="true">×</span></button>

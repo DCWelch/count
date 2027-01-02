@@ -7,6 +7,11 @@ test.beforeEach(async ({ page }) => {
 
 const coffeeTotal = page => page.locator('#card-count-coffee .total');
 const synced = page => expect(page.locator('html')).toHaveAttribute('data-synced', 'true', { timeout: 30000 });
+async function openHistory(page) {
+  await page.locator('#navigation-toggle').click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await expect(page.locator('#history-dialog')).toBeVisible();
+}
 const offlineReady = page => expect(page.locator('html')).toHaveAttribute('data-offline-ready', 'true');
 
 test('fixed categories, centered menu, offline counting and undo', async ({ page, context }) => {
@@ -15,7 +20,7 @@ test('fixed categories, centered menu, offline counting and undo', async ({ page
   await expect(page.locator('.category-name')).toHaveText(['Ice Cream', 'Coffee', 'Soda', 'Tea', 'Hot Cocoa']);
   await expect(page.locator('#pending-dot')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Your counts' })).toHaveCount(0);
-  await expect(page.locator('#history summary')).toHaveText('Counting History');
+  await expect(page.locator('#counter #entries')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Count Coffee', exact: true })).toBeEnabled();
   await expect(page.locator('select:visible')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Past entry|Manage categories/ })).toHaveCount(0);
@@ -53,7 +58,7 @@ test('fixed categories, centered menu, offline counting and undo', async ({ page
   await expect(coffeeTotal(page)).toHaveText('4');
   await expect(page.locator('#card-count-tea .total')).toHaveText('1');
   await expect(page.locator('#card-count-hot-cocoa .total')).toHaveText('1');
-  await page.locator('#history summary').click();
+  await openHistory(page);
   await page.locator('#entries button').first().click();
   await page.locator('#entry-edit').click();
   await page.locator('#entry-delete').click();
@@ -148,7 +153,7 @@ test('custom subcategories persist offline, roll up to their parent, and sync ac
     await expect(stableMatchaRow.locator('.subcategory-edit input')).toHaveValue('Green Tea');
     await expect(stableMatchaRow.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
     await expect(stableMatchaRow.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
-    await page.locator('#history summary').click();
+    await page.locator('#navigation-toggle').focus();
     await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Green Tea');
     await synced(page); await synced(second);
     await expect(second.locator('.subcategory-row').filter({ has: second.getByRole('button', { name: 'Count Green Tea', exact: true }) }).locator('.subcategory-name')).toHaveText('Green Tea');
@@ -157,9 +162,9 @@ test('custom subcategories persist offline, roll up to their parent, and sync ac
     const remoteRow = second.locator('.subcategory-row').filter({ has: second.getByRole('button', { name: 'Count Green Tea', exact: true }) });
     await remoteRow.locator('.subcategory-name').click();
     await remoteRow.locator('input').fill('Sencha');
-    await second.locator('#history summary').click();
+    await second.locator('#navigation-toggle').focus();
     await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Sencha');
-    await page.locator('#history summary').click();
+    await page.locator('#navigation-toggle').focus();
     await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Sencha');
     await stableMatchaRow.locator('.subcategory-name').click();
     await stableMatchaRow.locator('input').fill('Discard this draft');
@@ -168,7 +173,7 @@ test('custom subcategories persist offline, roll up to their parent, and sync ac
     await context.setOffline(true);
     await stableMatchaRow.locator('.subcategory-name').click();
     await stableMatchaRow.locator('input').fill('Offline tea');
-    await page.locator('#history summary').click();
+    await page.locator('#navigation-toggle').focus();
     await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Offline tea');
     await context.setOffline(false); await synced(page);
     await expect(second.locator(`#${matchaRowId} .subcategory-name`)).toHaveText('Offline tea');
@@ -182,12 +187,12 @@ test('custom subcategories persist offline, roll up to their parent, and sync ac
     const stableTemporaryRow = panel.locator(`#${temporaryRowId}`);
     await stableMatchaRow.locator('.subcategory-name').click();
     await stableMatchaRow.locator('input').fill('Temporary');
-    await page.locator('#history summary').click();
+    await page.locator('#navigation-toggle').focus();
     await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Offline tea');
     await expect(page.locator('#error')).toContainText('already exists');
     await stableMatchaRow.locator('.subcategory-name').click();
     await stableMatchaRow.locator('input').fill('   ');
-    await page.locator('#history summary').click();
+    await page.locator('#navigation-toggle').focus();
     await expect(stableMatchaRow.locator('.subcategory-name')).toHaveText('Offline tea');
     await expect(page.locator('#error')).toBeHidden();
     await stableTemporaryRow.locator('.subcategory-name').click();
@@ -331,7 +336,7 @@ test('history details edit offline, preserve drafts, move totals, and delete saf
   const second = await secondContext.newPage();
   try {
     await second.goto('./'); await synced(second);
-    await page.locator('#history summary').click();
+    await openHistory(page);
     await expect(page.locator('#entries').getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
     await page.locator('.history-entry').first().click();
     await expect(page.locator('#entry-details')).toContainText('Coffee');
@@ -357,13 +362,13 @@ test('history details edit offline, preserve drafts, move totals, and delete saf
     await expect(page.locator('#card-count-tea .total')).toHaveText('1');
     await context.setOffline(false); await synced(page);
     await expect(second.locator('#card-count-tea .total')).toHaveText('1');
-    await page.locator('#history summary').click();
+    await openHistory(page);
     await page.locator('.history-entry').first().click();
     await expect(page.locator('#entry-details')).toContainText('Green');
     await expect(page.locator('#entry-details')).toContainText('2025');
     await page.locator('#entry-edit').click();
     await page.locator('#entry-date').fill('2024-01-02T12:30');
-    await second.locator('#history summary').click();
+    await openHistory(second);
     await second.locator('.history-entry').first().click();
     await second.locator('#entry-edit').click();
     await second.locator('#entry-date').fill('2023-01-02T12:30');
@@ -396,6 +401,57 @@ test('history details edit offline, preserve drafts, move totals, and delete saf
     await synced(page);
     await expect(second.locator('#card-count-tea .total')).toHaveText('0');
     await expect(page.locator('.history-entry')).toHaveCount(0);
+    await expect(page.locator('#error')).toBeHidden();
+  } finally { await secondContext.close(); }
+});
+
+
+test('custom main categories and their children persist offline and sync', async ({ browser, page, context }) => {
+  await page.goto('./'); await synced(page); await offlineReady(page);
+  const secondContext = await browser.newContext({ storageState: await context.storageState({ indexedDB: true }) });
+  const second = await secondContext.newPage();
+  try {
+    await second.goto('./'); await synced(second);
+    await context.setOffline(true);
+    await page.locator('#navigation-toggle').click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Add category', exact: true }).click();
+    await page.getByRole('textbox', { name: 'New category name' }).fill(' coffee ');
+    await page.locator('#category-form button[type=submit]').click();
+    await expect(page.locator('#category-name')).toHaveJSProperty('validationMessage', 'That category already exists. You can restore hidden categories above.');
+    await page.locator('#category-name').fill('Books');
+    await page.locator('#category-form button[type=submit]').click();
+    await expect(page.locator('#category-options .category-option-name')).toHaveText(['Ice Cream', 'Coffee', 'Soda', 'Tea', 'Hot Cocoa', 'Books']);
+    await page.locator('#close-category-editor').click();
+    const books = page.locator('.card').filter({ has: page.getByRole('button', { name: 'Books subcategories', exact: true }) });
+    await page.getByRole('button', { name: 'Count Books', exact: true }).click();
+    await page.getByRole('button', { name: 'Books subcategories', exact: true }).click();
+    await books.getByRole('button', { name: 'Add subcategory', exact: true }).click();
+    await books.getByRole('textbox').fill('Fiction');
+    await books.locator('.subcategory-form button[type=submit]').click();
+    await page.getByRole('button', { name: 'Count Fiction', exact: true }).click();
+    await expect(books.locator('.total')).toHaveText('2');
+    await page.reload(); await expect(books.locator('.total')).toHaveText('2');
+    await context.setOffline(false); await synced(page);
+    const remoteBooks = second.locator('.card').filter({ has: second.getByRole('button', { name: 'Books subcategories', exact: true }) });
+    await expect(remoteBooks.locator('.total')).toHaveText('2');
+    await page.locator('#navigation-toggle').click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove Books', exact: true }).click();
+    await expect(books).toBeHidden();
+    await page.getByRole('button', { name: 'Add Books', exact: true }).click();
+    await page.locator('#close-category-editor').click();
+    await expect(books.locator('.total')).toHaveText('2');
+    await openHistory(page);
+    await page.screenshot({ path: 'test-results/history-mobile.png', fullPage: true });
+    await page.locator('.history-entry').first().click();
+    await expect(page.locator('#entry-details')).toContainText('Fiction');
+    await page.locator('#entry-close').click();
+    await expect(page.locator('#history-dialog')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/editing-categories/);
+    await page.locator('#history-close').click();
+    await expect(page.locator('body')).not.toHaveClass(/editing-categories/);
+    await expect(page.locator('#navigation-toggle')).toBeFocused();
     await expect(page.locator('#error')).toBeHidden();
   } finally { await secondContext.close(); }
 });

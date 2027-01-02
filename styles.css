@@ -100,9 +100,9 @@ ul { list-style: none; padding: 0; margin: 0; }
 @media (max-width: 420px) { main { padding: 24px 18px; } .card-main { padding: 16px; } .card-count, .card-main { gap: 12px; } .total { font-size: 40px; } }
 
 body.editing-categories { overflow: hidden; }
-#category-editor, #entry-dialog, #entry-delete-confirmation { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 20px; border: 1px solid #ffffffb3; border-radius: 22px; background: #f8f7fcf2; color: inherit; box-shadow: 0 16px 60px #29273326; }
-#category-editor::backdrop, #entry-dialog::backdrop, #entry-delete-confirmation::backdrop { background: #29273333; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-#category-editor h2, #entry-dialog h2 { margin: 0; padding: 0 28px; text-align: center; font-size: 26px; }
+#category-editor, #entry-dialog, #entry-delete-confirmation, #history-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 20px; border: 1px solid #ffffffb3; border-radius: 22px; background: #f8f7fcf2; color: inherit; box-shadow: 0 16px 60px #29273326; }
+#category-editor::backdrop, #entry-dialog::backdrop, #entry-delete-confirmation::backdrop, #history-dialog::backdrop { background: #29273333; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#category-editor h2, #entry-dialog h2, #history-dialog h2 { margin: 0; padding: 0 28px; text-align: center; font-size: 26px; }
 #category-editor-note { text-align: center; margin: 8px 0 16px; }
 #category-editor-error { color: var(--brand-dark); font-size: 14px; }
 #category-options { display: grid; gap: 10px; }
@@ -134,3 +134,7 @@ body.editing-categories { overflow: hidden; }
 .modal-close:hover, .modal-close:active { background: transparent; }
 
 #entry-delete-question { margin: 24px 0; padding: 0 12px; font-size: 24px; text-align: center; }
+
+#add-category { display: grid; place-items: center; margin: 12px auto 0; width: 44px; height: 44px; padding: 0; border: 0; color: var(--brand); }
+#history-error { color: #a12626; font-size: 14px; }
+#history-dialog #entries { margin-top: 16px; }

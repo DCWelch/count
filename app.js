@@ -1,4 +1,4 @@
-import { totals, ordered, eventFields, FIXED_CATEGORIES, fixedCategoryTotal } from './model.mjs';
+import { totals, ordered, eventFields, FIXED_CATEGORIES, fixedCategoryTotal, mainCategories } from './model.mjs';
 import { countFeedback } from './feedback.mjs';
 import { setupEntryEditor } from './entry-editor.mjs';
 import { startAppUpdates } from './updates.mjs';
@@ -12,10 +12,11 @@ let snapshots = { categories: null, entries: null };
 let session = 0, preparing = false, unsettledWrites = 0;
 function error(err) {
   $('error').textContent = err.message || String(err); $('error').hidden = false;
+  if ($('history-dialog').open) { $('history-error').textContent = $('error').textContent; $('history-error').hidden = false; }
   if ($('entry-dialog').open) { $('entry-error').textContent = $('error').textContent; $('entry-error').hidden = false; }
   if ($('category-editor').open) { $('category-editor-error').textContent = $('error').textContent; $('category-editor-error').hidden = false; }
 }
-function clearError() { $('error').hidden = true; $('category-editor-error').hidden = true; }
+function clearError() { $('error').hidden = true; $('category-editor-error').hidden = true; $('history-error').hidden = true; }
 function watchWrite(promise, label = 'Change', onFailure) {
   const owner = session;
   unsettledWrites++;
@@ -50,10 +51,13 @@ function render() {
   if (!user) return;
   $('account').textContent = user.email || 'Signed in';
   const sums = totals(entries);
-  for (const category of FIXED_CATEGORIES) {
+  const roots = mainCategories(categories);
+  for (const card of [...$('cards').children]) if (!roots.some(category => card.id === `card-${category.id}`)) card.remove();
+  for (const [index, category] of roots.entries()) {
     const card = $(`card-${category.id}`) || createCard(category);
+    if ($('cards').children[index] !== card) $('cards').insertBefore(card, $('cards').children[index] || null);
     card.hidden = !!categories.find(item => item.id === category.id)?.archived;
-    card.querySelector('.total').textContent = String(fixedCategoryTotal(category, categories, sums));
+    card.querySelector('.total').textContent = String(FIXED_CATEGORIES.some(item => item.id === category.id) ? fixedCategoryTotal(category, categories, sums) : (sums.get(category.id) || 0));
     const children = ordered(categories, category.id);
     const list = card.querySelector('.subcategory-list');
     for (const row of list.children) if (!children.some(child => child.id === row.dataset.id)) row.remove();
@@ -139,7 +143,7 @@ function render() {
     }
     card.querySelectorAll('.count-button, .add-subcategory, .subcategory-form button').forEach(control => { control.disabled = !ready; });
   }
-  $('empty-categories').hidden = !ready || FIXED_CATEGORIES.some(category => !categories.find(item => item.id === category.id)?.archived);
+  $('empty-categories').hidden = !ready || roots.some(category => !categories.find(item => item.id === category.id)?.archived);
   renderCategoryOptions();
   entryEditor.refresh();
   $('entries').replaceChildren();
@@ -166,7 +170,11 @@ const entryEditor = setupEntryEditor({
 });
 // Root visibility uses the existing archive field. Entries and children are untouched.
 function renderCategoryOptions() {
-  for (const category of FIXED_CATEGORIES) {
+  const roots = mainCategories(categories);
+  for (const row of [...$('category-options').children]) if (!roots.some(category => row.id === `option-${category.id}`)) row.remove();
+  $('add-category').disabled = !ready;
+  $('category-form').querySelector('button[type=submit]').disabled = !ready;
+  for (const [index, category] of roots.entries()) {
     let row = $(`option-${category.id}`);
     if (!row) {
       row = el('div', undefined, 'category-option'); row.id = `option-${category.id}`;
@@ -180,6 +188,7 @@ function renderCategoryOptions() {
       const icon = el('span', undefined, 'plus-icon'); icon.setAttribute('aria-hidden', 'true'); toggle.append(icon);
       row.append(title, toggle); $('category-options').append(row);
     }
+    if ($('category-options').children[index] !== row) $('category-options').insertBefore(row, $('category-options').children[index] || null);
     const removed = !!categories.find(item => item.id === category.id)?.archived;
     row.classList.toggle('is-removed', removed);
     const toggle = row.querySelector('button');
@@ -199,7 +208,8 @@ $('edit-categories').onclick = openCategoryEditor;
 $('empty-categories').onclick = openCategoryEditor;
 $('close-category-editor').onclick = () => $('category-editor').close();
 $('category-editor').addEventListener('close', () => {
-  document.body.classList.remove('editing-categories');
+  resetCategoryForm();
+  if (!document.querySelector('dialog[open]')) document.body.classList.remove('editing-categories');
   if (user) $('navigation-toggle').focus();
 });
 let backdropPress = false;
@@ -211,6 +221,51 @@ $('category-editor').addEventListener('pointerdown', event => { backdropPress = 
 $('category-editor').addEventListener('click', event => {
   if (backdropPress && event.target === $('category-editor') && outsideEditor(event)) $('category-editor').close();
   backdropPress = false;
+});
+function resetCategoryForm() {
+  $('category-form').hidden = true; $('add-category').hidden = false;
+  $('category-name').value = ''; $('category-name').setCustomValidity('');
+}
+$('add-category').onclick = () => {
+  if (!ready) return;
+  $('category-form').hidden = false; $('add-category').hidden = true;
+  $('category-name').focus();
+};
+$('cancel-category').onclick = () => { resetCategoryForm(); $('add-category').focus(); };
+$('category-name').oninput = () => $('category-name').setCustomValidity('');
+$('category-form').onsubmit = event => {
+  event.preventDefault();
+  if (!ready) return;
+  const input = $('category-name'), name = input.value.trim();
+  if (!name) { input.setCustomValidity('Enter a name.'); input.reportValidity(); return; }
+  if ([...FIXED_CATEGORIES, ...categories.filter(category => category.parentId === null)].some(category => category.name.trim().toLowerCase() === name.toLowerCase())) {
+    input.setCustomValidity('That category already exists. You can restore hidden categories above.'); input.reportValidity(); return;
+  }
+  clearError();
+  const ref = catRef(crypto.randomUUID());
+  const order = Math.max(FIXED_CATEGORIES.length - 1, ...categories.filter(category => category.parentId === null).map(category => category.order)) + 1;
+  watchWrite(ref.set({ name, parentId: null, archived: false, order, createdAt: firebase.firestore.FieldValue.serverTimestamp() }), 'Add category');
+  resetCategoryForm(); $('add-category').focus();
+};
+$('show-history').onclick = () => {
+  if (!user || $('history-dialog').open) return;
+  setNavigationMenu(false); $('history-error').hidden = true;
+  $('history-dialog').showModal(); document.body.classList.add('editing-categories');
+};
+$('history-close').onclick = () => $('history-dialog').close();
+$('history-dialog').addEventListener('close', () => {
+  if (!document.querySelector('dialog[open]')) document.body.classList.remove('editing-categories');
+  if (user) $('navigation-toggle').focus();
+});
+let historyBackdropPress = false;
+const outsideHistory = event => {
+  const r = $('history-dialog').getBoundingClientRect();
+  return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+};
+$('history-dialog').addEventListener('pointerdown', event => { historyBackdropPress = event.target === $('history-dialog') && outsideHistory(event); });
+$('history-dialog').addEventListener('click', event => {
+  if (historyBackdropPress && event.target === $('history-dialog') && outsideHistory(event)) $('history-dialog').close();
+  historyBackdropPress = false;
 });
 function archiveSubcategory(id) {
   if (!ready) return;
@@ -321,6 +376,8 @@ async function boot() {
       session++; unsubscribers.forEach(fn => fn()); unsubscribers = []; categories = []; entries = []; pending = 0; fromCache = true; ready = false;
       snapshots = { categories: null, entries: null }; user = current; preparing = false; setNavigationMenu(false); $('toast').hidden = true; lastUndo = null;
       entryEditor.reset();
+      if ($('history-dialog').open) $('history-dialog').close();
+      resetCategoryForm();
       if ($('category-editor').open) $('category-editor').close();
       $('category-options').replaceChildren();
       $('cards').replaceChildren(); document.querySelectorAll('.count-feedback').forEach(node => node.remove());
@@ -376,6 +433,6 @@ window.addEventListener('online', updateStatus); window.addEventListener('offlin
 boot();
 startAppUpdates({
   canReload: () => !unsettledWrites && !preparing && (!user || (ready && !pending && !fromCache))
-    && !entryEditor.isOpen() && !$('category-editor').open && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
+    && !$('history-dialog').open && !entryEditor.isOpen() && !$('category-editor').open && !$('sign-in').disabled && $('error').hidden && $('toast').hidden
     && ![...document.querySelectorAll('.subcategory-edit, .subcategory-form')].some(form => !form.hidden)
 });
